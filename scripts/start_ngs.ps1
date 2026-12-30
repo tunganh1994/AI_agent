@@ -21,6 +21,7 @@ if (Test-Path $PidFile) {
     Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
 }
 
+if (-not (Test-Path "data")) { New-Item -ItemType Directory -Path "data" | Out-Null }
 if (-not (Test-Path "logs")) { New-Item -ItemType Directory -Path "logs" | Out-Null }
 $StdoutLog = Join-Path $RepoRoot "logs\ngs_stdout.log"
 $StderrLog = Join-Path $RepoRoot "logs\ngs_stderr.log"

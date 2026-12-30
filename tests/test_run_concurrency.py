@@ -65,11 +65,11 @@ class TestRunConcurrency(unittest.TestCase):
 
         def resume_from_inside(**kwargs):
             if not seen:
+                seen.append("resumed")  # set first, so a missing lock fails the test instead of recursing forever
                 try:
                     self.orch.resume_run(kwargs["run_id"])
-                    seen.append("resumed")
                 except DuplicateRunError:
-                    seen.append("refused")
+                    seen[0] = "refused"
             return invoke(**kwargs)
 
         self.orch.gateway.invoke = resume_from_inside

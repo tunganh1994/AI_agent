@@ -137,6 +137,14 @@ class TestAssetGovernance(unittest.TestCase):
                 with self.subTest(path=path, tool=tool), self.assertRaises(PermissionError):
                     self.tools.invoke("gameplay_developer", tool, {"path": path})
 
+    def test_fs_write_cannot_create_secret_file_through_alias(self) -> None:
+        # Path.resolve() cleans up aliases of existing files only, so new files need their own check.
+        (self.root / "game-workspace").mkdir()
+        for name in (".env::$DATA", ".env.", ".env ", "server.key::$DATA"):
+            with self.subTest(name), self.assertRaises(PermissionError):
+                self.tools.invoke("gameplay_developer", "fs.write", {"path": f"game-workspace/{name}", "content": "x"})
+        self.assertEqual(list((self.root / "game-workspace").iterdir()), [])
+
     def test_fs_write_cannot_touch_approved_file(self) -> None:
 
         self._register("A")
