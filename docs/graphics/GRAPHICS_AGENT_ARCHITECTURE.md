@@ -1,0 +1,53 @@
+# Graphics Agent Architecture — Phase G0 Foundation
+
+Status: **Foundation Implemented (Interfaces & Schemas Only — No Live Image/Animation Provider Yet)**
+Project Scope: **MONSTERBOUND** (visual rules kept in workspace/config, not hardcoded in NGS core)
+
+## 1. Mandatory Project Context Inspection (Verified)
+
+Searched both `D:\IdeaProjects\AI_agent` and `D:\NexusGameStudio`:
+- `MONSTERBOUND_VISUAL_STYLE_GUIDE.md` — **not present in repository** (must be imported when provided)
+- `environment_master` — **not present in repository**
+- `character_master` — **not present in repository**
+- `CHARACTER_ASSET_REGISTRY.md` — **not present in repository**
+- `CREATURE_ASSET_REGISTRY.md` — **not present in repository**
+- Approved/rejected asset folders — **not present yet**
+
+No external registries were fabricated or modified. The preserved MONSTERBOUND visual direction is anchored in `tools/asset-tools/ngs_graphics/schemas.py` (`MONSTERBOUND_VISUAL_BASELINE`):
+- **Cute Stylized Anime Fantasy**
+- **Cel Shading**
+- **HD-2D**
+- **2D characters and creatures**
+- **Stylized 3D environments**
+- **Consistent art direction**
+
+## 2. Five Specialized Graphics Agent Roles
+
+All roles run **inside the existing `AgentOrchestrator`**, sharing `MemoryStore`, `MCPToolRegistry`, approval queues, and audit logs — **no competing orchestration system**.
+
+```mermaid
+flowchart LR
+    DESIGN["Design Agent"] --> ARTGEN["Art Generation Agent"]
+    ARTGEN --> ANIM["Animation Agent"]
+    ANIM --> QA["Art QA Agent (Independent)"]
+    QA -- PASS --> INT["Asset Integration Agent"]
+    QA -- FAIL / NEEDS_REVISION --> ARTGEN
+    INT --> HUMAN["Human Approval Gate"]
+```
+
+| Role | Responsibility | Cannot Do |
+| --- | --- | --- |
+| **Design Agent** | Translates GDD/concept into structured visual specification, palette notes, silhouette goals, and reference list. | Cannot generate or approve final assets. |
+| **Art Generation Agent** | Calls `ImageGenerationProvider` / `ImageEditingProvider` to produce versioned concept, sheet, and sprite candidates. | Cannot overwrite `APPROVED` assets or self-approve. |
+| **Animation Agent** | Calls `AnimationGenerationProvider` to produce action sequences (idle, walk, attack, hurt) from approved base sprites. | Cannot skip base sprite QA or overwrite `APPROVED` frames. |
+| **Art QA Agent** | Independently runs deterministic checks (dimensions, alpha, SHA-256, format, watermark check) + optional `VisionQAProvider`. | Cannot generate the asset it inspects. |
+| **Asset Integration Agent** | Places QA-passed candidates into staging paths for Godot import and opens a Human Approval request. | Cannot promote an asset to `APPROVED` without human sign-off. |
+
+## 3. Integration with Existing NGS Runtime
+
+- **State & Governance**: Reuses `MemoryStore` (`assets`, `asset_history`, `approvals`, `artifacts`, `tool_invocations`).
+- **Immutability**: `APPROVED` assets raise `AssetGovernanceError` (HTTP `409`) on overwrite/downgrade/delete without an `APPROVED` human approval record.
+- **Code Locations**:
+  - `tools/asset-tools/ngs_graphics/schemas.py`
+  - `tools/asset-tools/ngs_graphics/providers.py`
+  - `tools/asset-tools/ngs_graphics/__init__.py`
