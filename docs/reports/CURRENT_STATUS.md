@@ -41,6 +41,13 @@ The local implementation **exists and runs end-to-end**, with 6/6 automated test
   - Bounded retry loop with retry-exhaustion `FAILED` state handling.
   - Safe additive SQLite column migration for pre-existing local databases.
 
+## Strategic Direction Update (`2026-12-30` Architecture Reassessment)
+
+- NGS is formally structured around **6 layers** ([NGS_TARGET_ARCHITECTURE.md](../architecture/NGS_TARGET_ARCHITECTURE.md)): Studio Interface, Agent Intelligence & Orchestration, Model Intelligence, Tool Execution Runtime, Memory & Knowledge, Security & Governance.
+- **Model Independence**: `192.168.50.222:8317` is **strictly optional** — verified to originate only from the initial directive (`config/models.yaml` & `.env.example`), with **no hardcoded IP/port in Python runtime code**. See [MODEL_INDEPENDENCE_STRATEGY.md](../architecture/MODEL_INDEPENDENCE_STRATEGY.md).
+- **Hardware Reality**: Local laptop (`16 GB RAM`, `GTX 1650 4 GB VRAM`, `500 GB External SSD`) can run Tier-A (`1.5B–3B Q4_K_M`) and hybrid Tier-B (`7B Q4_K_M`) SLMs — **no models have been installed yet** pending the benchmark protocol.
+- **Redesigned Roadmap**: See [NGS_ROADMAP.md](../roadmap/NGS_ROADMAP.md) (Phases 0–6).
+
 ## What Actually Works Right Now
 
 - SQLite hybrid memory store (`memory/ngs_memory/store.py`) with 12 tables.
