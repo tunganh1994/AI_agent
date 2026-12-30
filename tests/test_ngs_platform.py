@@ -163,9 +163,11 @@ class TestNGSPlatform(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         base = f"http://127.0.0.1:{port}"
+        opener = urllib.request.build_opener()
+        opener.addheaders = [("Authorization", f"Bearer {server.ngs_state.auth_token}")]  # type: ignore[attr-defined]
         try:
             # Studio UI HTML
-            with urllib.request.urlopen(f"{base}/", timeout=5) as resp:
+            with opener.open(f"{base}/", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 html = resp.read().decode("utf-8")
                 self.assertIn("NEXUS GAME STUDIO", html)
@@ -177,13 +179,13 @@ class TestNGSPlatform(unittest.TestCase):
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with opener.open(req, timeout=10) as resp:
                 self.assertEqual(resp.status, 201)
                 data = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(data["run"]["status"], "COMPLETED")
 
             # Dashboard reflects real persisted data
-            with urllib.request.urlopen(f"{base}/api/dashboard", timeout=5) as resp:
+            with opener.open(f"{base}/api/dashboard", timeout=5) as resp:
                 dash = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(dash["runs_count"], 1)
                 self.assertEqual(dash["tasks_completed"], 5)
@@ -195,7 +197,7 @@ class TestNGSPlatform(unittest.TestCase):
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(a_req, timeout=5).close()
+            opener.open(a_req, timeout=5).close()
             icon = self.tmp_root / "game-workspace/MONSTERBOUND/assets/icon.png"
             icon.parent.mkdir(parents=True)
             icon.write_bytes(b"icon")
@@ -210,9 +212,9 @@ class TestNGSPlatform(unittest.TestCase):
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(s_req, timeout=5).close()
+            opener.open(s_req, timeout=5).close()
             try:
-                urllib.request.urlopen(a_req, timeout=5)
+                opener.open(a_req, timeout=5)
                 self.fail("Expected HTTP 409 for overwriting APPROVED asset")
             except urllib.error.HTTPError as exc:
                 self.assertEqual(exc.code, 409)

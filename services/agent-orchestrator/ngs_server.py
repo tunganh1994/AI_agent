@@ -1,8 +1,11 @@
 """Zero-dependency HTTP REST + Studio UI server for NEXUS GAME STUDIO."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,12 +34,36 @@ def _allowed_hostnames() -> set[str]:
     return {"localhost", "127.0.0.1", "::1", *(h.strip().lower() for h in extra.split(",") if h.strip())}
 
 
+SESSION_COOKIE = "ngs_session"
+MIN_TOKEN_LENGTH = 16
+MAX_LOGIN_BODY = 4096
+
+
+def load_or_create_token(path: Path) -> str:
+    """Return the API login token, generating one on first start. Delete the file to rotate it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        token = path.read_text(encoding="utf-8").strip()
+        if len(token) < MIN_TOKEN_LENGTH:
+            raise RuntimeError(f"{path} must hold a token of at least {MIN_TOKEN_LENGTH} characters; delete it to generate one.")
+        return token
+    token = secrets.token_urlsafe(32)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(token)
+    return token
+
+
 class NGSAppState:
     def __init__(self, db_path: str | Path | None = None, repo_root: Path | None = None) -> None:
         load_dotenv_file()
         self.repo_root = (repo_root or REPO_ROOT).resolve()
         resolved_db = db_path or os.environ.get("NGS_DB_PATH") or (self.repo_root / "data" / "ngs_studio.sqlite3")
         self.store = MemoryStore(resolved_db)
+        self.auth_token = load_or_create_token(self.repo_root / "data" / "auth_token")
+        # The browser holds this derived value, never the token itself; rotating the token ends every session.
+        self.session_value = hmac.new(self.auth_token.encode(), b"ngs-session", hashlib.sha256).hexdigest()
         self.orchestrator = AgentOrchestrator(store=self.store, repo_root=self.repo_root)
 
 
@@ -46,12 +73,14 @@ def create_handler(state: NGSAppState):
             # Keep stdout clean for structured logs / tests
             return
 
-        def _send_json(self, status: int, payload: Any) -> None:
+        def _send_json(self, status: int, payload: Any, headers: dict[str, str] | None = None) -> None:
             raw = json.dumps(payload, default=str).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(raw)
 
@@ -76,6 +105,33 @@ def create_handler(state: NGSAppState):
             self._send_json(403, {"error": error, "code": "FOREIGN_REQUEST"})
             return True
 
+        def _is_authenticated(self) -> bool:
+            scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+            if scheme.lower() == "bearer" and hmac.compare_digest(token.strip().encode(), state.auth_token.encode()):
+                return True
+            for part in self.headers.get("Cookie", "").split(";"):
+                name, _, value = part.strip().partition("=")
+                if name == SESSION_COOKIE and hmac.compare_digest(value.encode(), state.session_value.encode()):
+                    return True
+            return False
+
+        def _reject_unauthenticated(self) -> bool:
+            if self._is_authenticated():
+                return False
+            self._send_json(401, {"error": "Login required.", "code": "AUTH_REQUIRED"})
+            return True
+
+        def _login(self) -> None:
+            if int(self.headers.get("Content-Length", "0")) > MAX_LOGIN_BODY:
+                self._send_json(413, {"error": "Request too large."})
+                return
+            token = str(self._read_json().get("token", "")).strip()
+            if not hmac.compare_digest(token.encode(), state.auth_token.encode()):
+                self._send_json(401, {"error": "Wrong token.", "code": "AUTH_FAILED"})
+                return
+            cookie = f"{SESSION_COOKIE}={state.session_value}; Path=/; HttpOnly; SameSite=Strict"
+            self._send_json(200, {"status": "ok"}, {"Set-Cookie": cookie})
+
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
@@ -91,6 +147,8 @@ def create_handler(state: NGSAppState):
             qs = parse_qs(parsed.query)
             project_id = qs.get("project_id", [None])[0]
             run_id = qs.get("run_id", [None])[0]
+            if path not in ("/", "/index.html", "/api/health") and self._reject_unauthenticated():
+                return
 
             try:
                 if path == "/" or path == "/index.html":
@@ -172,7 +230,15 @@ def create_handler(state: NGSAppState):
                 return
             parsed = urlparse(self.path)
             path = parsed.path
+            if path != "/api/login" and self._reject_unauthenticated():
+                return
             try:
+                if path == "/api/login":
+                    self._login()
+                    return
+                if path == "/api/logout":
+                    self._send_json(200, {"status": "ok"}, {"Set-Cookie": f"{SESSION_COOKIE}=; Path=/; Max-Age=0"})
+                    return
                 body = self._read_json()
 
                 if path == "/api/projects":

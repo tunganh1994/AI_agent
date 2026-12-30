@@ -6,7 +6,8 @@ workspace:
     - "docs/generated"
   readonly_roots:
     - "config"
-    - "data"  # NGS's own SQLite database; agents reach it only through the memory/asset tools
+  blocked_roots:  # no reads or writes through file tools
+    - "data"  # NGS's own SQLite database and login token
     - ".git"
   blocked_patterns:
     - "**/.env"

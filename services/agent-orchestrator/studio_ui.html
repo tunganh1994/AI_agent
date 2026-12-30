@@ -64,7 +64,7 @@
   <main>
     <div class="row" style="justify-content: space-between;">
       <h1 id="page-title">Studio Dashboard</h1>
-      <button class="secondary" onclick="refreshCurrent()">Refresh</button>
+      <div><button class="secondary" onclick="refreshCurrent()">Refresh</button> <button class="secondary" onclick="logout()">Log out</button></div>
     </div>
     <div id="content">Loading live studio state...</div>
   </main>
@@ -74,12 +74,36 @@
       const cls = ['COMPLETED','OK','APPROVED','PASS'].includes(s) ? 'ok' : ['FAILED','DENIED','REJECTED'].includes(s) ? 'err' : 'warn';
       return `<span class="badge ${cls}">${s}</span>`;
     };
-    const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     async function api(url, opts) {
       const r = await fetch(url, opts);
       const data = await r.json();
+      if (data.code === 'AUTH_REQUIRED') showLogin();
       if (!r.ok) throw new Error(data.error || r.statusText);
       return data;
+    }
+    let loginShown = false;
+    function showLogin() {
+      loginShown = true;
+      document.getElementById('content').innerHTML = `<div class="card"><form onsubmit="login(event)">
+        <p>Paste the login token from <code>data/auth_token</code> in the NGS folder.</p>
+        <div class="row"><input id="login-token" type="password" autocomplete="current-password" aria-label="Login token" size="48">
+        <button class="primary" type="submit">Log in</button></div><div id="login-error" class="label"></div></form></div>`;
+      document.getElementById('login-token').focus();
+    }
+    async function login(e) {
+      e.preventDefault();
+      try {
+        const token = document.getElementById('login-token').value;
+        await api('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token}) });
+        refreshCurrent();
+      } catch (err) {
+        document.getElementById('login-error').textContent = err.message;
+      }
+    }
+    async function logout() {
+      await api('/api/logout', { method: 'POST' });
+      showLogin();
     }
     async function runWorkflow(e) {
       e.preventDefault();
@@ -107,6 +131,7 @@
     }
     async function refreshCurrent() {
       const c = document.getElementById('content');
+      loginShown = false;
       try {
         if (activeTab === 'dashboard') {
           const d = await api('/api/dashboard');
@@ -174,7 +199,7 @@
           ${d.events.map(ev => `<tr><td>${esc(ev.created_at)}</td><td><code>${esc(ev.event_type)}</code></td><td>${esc(ev.source)}</td><td>${esc(ev.message)}</td></tr>`).join('') || '<tr><td colspan="4" class="label">No events yet.</td></tr>'}</table></div>`;
         }
       } catch (err) {
-        c.innerHTML = `<div class="card">Error loading data: ${esc(err.message)}</div>`;
+        if (!loginShown) c.innerHTML = `<div class="card">Error loading data: ${esc(err.message)}</div>`;
       }
     }
     document.querySelectorAll('#nav button').forEach(btn => {

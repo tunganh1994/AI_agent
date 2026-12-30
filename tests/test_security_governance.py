@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore, sha256_file  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
-from ngs_server import create_server  # noqa: E402
+from ngs_server import create_server, load_or_create_token  # noqa: E402
 
 P = "MONSTERBOUND"
 
@@ -114,11 +114,22 @@ class TestAssetGovernance(unittest.TestCase):
         self.store.delete_asset("A", "human", self._approval("A", "delete_approved_asset"))
         self.assertIsNone(self.store.get_asset("A"))
 
-    def test_fs_write_cannot_touch_database_or_approved_file(self) -> None:
+    def test_fs_write_cannot_touch_database(self) -> None:
         for path in ("data/ngs_studio.sqlite3", "game-workspace/../data/ngs_studio.sqlite3"):
             with self.subTest(path), self.assertRaises(PermissionError):
                 self.tools.invoke("gameplay_developer", "fs.write", {"path": path, "content": "x"})
         self.assertFalse((self.root / "data").exists())
+
+    def test_file_tools_cannot_read_login_token_or_env(self) -> None:
+        (self.root / "data").mkdir()
+        (self.root / "data/auth_token").write_text("secret-token-value")
+        (self.root / ".env").write_text("KEY=secret")
+        for path in ("data/auth_token", "DATA/AUTH_TOKEN", "data./auth_token", "data/auth_token::$DATA", ".env", ".env::$DATA", ".env."):
+            for tool in ("fs.read", "code.analyze"):
+                with self.subTest(path=path, tool=tool), self.assertRaises(PermissionError):
+                    self.tools.invoke("gameplay_developer", tool, {"path": path})
+
+    def test_fs_write_cannot_touch_approved_file(self) -> None:
 
         self._register("A")
         write = {"path": "game-workspace/A.txt", "content": "v1"}
@@ -137,16 +148,22 @@ class TestForeignRequests(unittest.TestCase):
         self.server = create_server(port=0, db_path=root / "h.sqlite3", repo_root=root)
         self.store = self.server.ngs_state.store
         self.port = self.server.server_address[1]
+        self.root = root
+        self.token = self.server.ngs_state.auth_token
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.store.close)
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
     def _status(self, method: str, path: str, headers: dict[str, str], body: dict | None = None) -> int:
+        return self._send(method, path, {"Authorization": f"Bearer {self.token}", **headers}, body)[0]
+
+    def _send(self, method: str, path: str, headers: dict[str, str], body: dict | None = None) -> tuple[int, str | None]:
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
             conn.request(method, path, body=json.dumps(body) if body else None, headers=headers)
-            return conn.getresponse().status
+            resp = conn.getresponse()
+            return resp.status, resp.getheader("Set-Cookie")
         finally:
             conn.close()
 
@@ -170,6 +187,44 @@ class TestForeignRequests(unittest.TestCase):
         self.assertEqual(self._status("GET", "/api/dashboard", {"Host": "evil.example"}), 403)
         self.assertEqual(self._status("GET", "/api/dashboard", {}), 200)
         self.assertEqual(self._status("POST", "/api/models/deterministic_local/health", {}), 200)
+
+    def test_api_requires_login(self) -> None:
+        aid = self.store.create_approval(P, "general", "user", "t", "d")["approval_id"]
+        decide, body = f"/api/approvals/{aid}/decide", {"decision": "APPROVED"}
+        for headers in (
+            {},
+            {"Authorization": "Bearer wrong"},
+            {"Authorization": "Bearer "},
+            {"Authorization": self.token},
+            {"Cookie": f"ngs_session={self.token}"},
+            {"Cookie": "ngs_session="},
+        ):
+            with self.subTest(headers):
+                self.assertEqual(self._send("POST", decide, headers, body)[0], 401)
+                for path in ("/api/dashboard", "/api/memory", "/api/tools", "/api/nope", "//api/dashboard"):
+                    self.assertEqual(self._send("GET", path, headers)[0], 401)
+        self.assertEqual(self.store.get_approval(aid)["status"], "PENDING")
+        self.assertEqual(self._send("GET", "/api/health", {})[0], 200)
+        self.assertEqual(self._send("GET", "/", {})[0], 200)
+
+    def test_browser_login_and_logout(self) -> None:
+        self.assertEqual(self._send("POST", "/api/login", {}, {"token": "wrong"}), (401, None))
+        self.assertEqual(self._send("POST", "/api/login", {}, {"token": ""}), (401, None))
+        self.assertEqual(self._send("POST", "/api/login", {}, {"token": "x" * 5000})[0], 413)
+        status, cookie = self._send("POST", "/api/login", {}, {"token": self.token})
+        self.assertEqual(status, 200)
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        self.assertNotIn(self.token, cookie)
+        self.assertEqual(self._send("GET", "/api/dashboard", {"Cookie": cookie.split(";")[0]})[0], 200)
+        self.assertIn("Max-Age=0", self._send("POST", "/api/logout", {"Cookie": cookie.split(";")[0]})[1])
+
+    def test_token_persists_and_weak_token_is_refused(self) -> None:
+        path = self.root / "data/auth_token"
+        self.assertEqual(load_or_create_token(path), self.token)
+        path.write_text("")
+        with self.assertRaises(RuntimeError):
+            load_or_create_token(path)
 
 
 if __name__ == "__main__":

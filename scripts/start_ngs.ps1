@@ -32,6 +32,7 @@ Start-Sleep -Seconds 2
 try {
     $health = Invoke-RestMethod -Uri "http://127.0.0.1:8787/api/health" -TimeoutSec 5
     Write-Host "[NGS] Started successfully (PID $($proc.Id)) -> http://127.0.0.1:8787 | status=$($health.status)"
+    Write-Host "[NGS] Login token: data\auth_token (keep it private)"
 } catch {
     Write-Warning "[NGS] Process started (PID $($proc.Id)) but health check did not respond yet. Check logs\ngs_stderr.log"
 }
