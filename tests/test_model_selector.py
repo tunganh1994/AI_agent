@@ -108,6 +108,22 @@ class TestModelSelector(unittest.TestCase):
         self.assertEqual(len(data), 2)
         self.assertEqual(data[0]["model"], "primary-1.5b")
 
+    def test_selects_by_workload_and_capabilities_not_just_vram(self) -> None:
+        cands = [
+            {**self.candidates[0], "capabilities": ["chat", "coding", "reasoning"], "workloads": ["coding", "agent_planning"]},
+            {**self.candidates[1], "capabilities": ["chat", "fast"], "workloads": ["helper_fast"]},
+        ]
+        # Low VRAM still cannot force helper_fast 0.5B for agent_planning!
+        low_hw = HardwareSnapshot("GTX 1650", 4096, 1000, 16000, 9000, True)
+        with self.assertRaises(ModelSelectionError) as ctx:
+            ModelSelector().select(candidates=cands, hardware=low_hw, models_dir=self.models_dir, required_workload="agent_planning")
+        self.assertIn("INSUFFICIENT_VRAM", ctx.exception.attempts[0]["reason"])
+        self.assertIn("WORKLOAD_NOT_SUPPORTED", ctx.exception.attempts[1]["reason"])
+
+        # helper_fast explicitly chooses the 0.5B model cleanly
+        res = ModelSelector().select(candidates=cands, hardware=low_hw, models_dir=self.models_dir, required_workload="helper_fast")
+        self.assertEqual(res.selected_id, "fallback-0.5b")
+
     def test_api_models_selection_endpoint_requires_auth(self) -> None:
         (self.tmp / "game-workspace" / "MONSTERBOUND").mkdir(parents=True)
         server = create_server(host="127.0.0.1", port=0, db_path=self.tmp / "s.sqlite3", repo_root=self.tmp)

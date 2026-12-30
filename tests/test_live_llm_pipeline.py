@@ -110,7 +110,7 @@ class TestLiveLLMPipeline(unittest.TestCase):
         self.assertIn("PLAN_FROM_LLM", self._prompt("Gameplay Developer"))
         self.assertIn("IMPL_FROM_LLM", self._prompt("QA Engineer"))
 
-        self.assertEqual(self.requests["Director"]["max_tokens"], 1024)
+        self.assertEqual(self.requests["Director"]["max_tokens"], 2048)
         self.assertEqual(set(self.auth_headers), {None})
 
     def test_qa_rejection_or_missing_verdict_fails_run(self) -> None:

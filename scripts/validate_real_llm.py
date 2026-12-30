@@ -1,6 +1,7 @@
 """Real LLM validation script: llama-server (GTX 1650) + 5-prompt benchmark + live NGS E2E workflow."""
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -98,27 +99,34 @@ def run_benchmark() -> list[dict[str, Any]]:
                 "completion_tokens": c_tok,
                 "tok_per_sec": tps,
                 "json_valid": json_ok,
-                "output_preview": content[:320].replace("\n", "\\n"),
+                "output_preview": content[:800].replace("\n", "\\n"),
             }
         )
     return results
 
 
 def main() -> None:
-    report: dict[str, Any] = {"vram_before": query_vram()}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default=str(MODEL_PATH), help="Path to GGUF model file.")
+    parser.add_argument("--ngl", default="99", help="Number of GPU layers to offload.")
+    parser.add_argument("--ctx", default="4096", help="Context size.")
+    args = parser.parse_args()
+    model_path = Path(args.model)
+
+    report: dict[str, Any] = {"model_path": str(model_path), "vram_before": query_vram()}
     proc = subprocess.Popen(
         [
             str(LLAMA_SERVER),
             "-m",
-            str(MODEL_PATH),
+            str(model_path),
             "--host",
             "127.0.0.1",
             "--port",
             "8080",
             "-ngl",
-            "99",
+            str(args.ngl),
             "-c",
-            "4096",
+            str(args.ctx),
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,

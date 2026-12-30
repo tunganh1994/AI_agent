@@ -168,6 +168,8 @@ class ModelSelector:
         hardware: HardwareSnapshot | None = None,
         models_dir: Path | None = None,
         verify_checksum: bool = True,
+        required_workload: str | None = None,
+        required_capabilities: list[str] | None = None,
         startup_probe: Callable[[dict[str, Any], Path], tuple[bool, str]] | None = None,
     ) -> SelectionResult:
         hw = hardware or detect_hardware()
@@ -187,6 +189,39 @@ class ModelSelector:
             license_name = str(cand.get("license", "")).strip()
             expected_sha = str(cand.get("sha256", "")).strip().lower()
             model_path = root / filename
+
+            # 0. Workload & capability filter (select by ability, not just VRAM)
+            if required_workload:
+                workloads = set(cand.get("workloads", []))
+                if required_workload not in workloads:
+                    attempts.append(
+                        asdict(
+                            SelectionAttempt(
+                                candidate_id=cid,
+                                role=role,
+                                selected=False,
+                                reason=f"WORKLOAD_NOT_SUPPORTED (need={required_workload}, has={sorted(workloads)})",
+                                file_path=str(model_path),
+                            )
+                        )
+                    )
+                    continue
+            if required_capabilities:
+                caps = set(cand.get("capabilities", []))
+                missing_caps = sorted(set(required_capabilities) - caps)
+                if missing_caps:
+                    attempts.append(
+                        asdict(
+                            SelectionAttempt(
+                                candidate_id=cid,
+                                role=role,
+                                selected=False,
+                                reason=f"MISSING_CAPABILITIES ({', '.join(missing_caps)})",
+                                file_path=str(model_path),
+                            )
+                        )
+                    )
+                    continue
 
             # 1. Require verified source, license, and checksum metadata
             if not source_url or not license_name or len(expected_sha) != 64:
