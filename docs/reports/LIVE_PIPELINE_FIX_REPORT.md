@@ -1,6 +1,6 @@
 # Live Pipeline & Security Fix Report
 
-Branch: `fix/live-llm-pipeline` (not merged into `develop` or `main`, not pushed)
+Branch: `fix/live-llm-pipeline` (not merged into `develop` or `main`)
 
 **This does not declare the pipeline complete.** See Known Limits.
 
