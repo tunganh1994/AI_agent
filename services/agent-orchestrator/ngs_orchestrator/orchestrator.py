@@ -13,8 +13,10 @@ Hardened features (Phase 1.5):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Callable
 
@@ -32,9 +34,18 @@ class DependencyError(RuntimeError):
     """Raised when a task's declared dependencies are not COMPLETED."""
 
 
+def _normalize_request(text: str) -> str:
+    return unicodedata.normalize("NFC", text.strip().lower())
+
+
 def _slugify(text: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", text.strip().lower()).strip("_")
-    return (slug[:36] or "feature").strip("_")
+    """Readable file stem, plus a hash of the whole request so different requests never share files."""
+    normalized = _normalize_request(text)
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:8]
+    # Fold accents ("Thiết kế" -> "thiet_ke"); "đ" has no Unicode decomposition.
+    ascii_text = unicodedata.normalize("NFKD", normalized.replace("đ", "d")).encode("ascii", "ignore").decode("ascii")
+    stem = re.sub(r"[^a-z0-9]+", "_", ascii_text)[:36].strip("_") or "feature"
+    return f"{stem}_{digest}"
 
 
 def _clip(text: str, limit: int) -> str:

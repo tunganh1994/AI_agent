@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
-from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
+from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError, _slugify  # noqa: E402
 from ngs_server import create_server  # noqa: E402
 from services.model_gateway_bridge import ModelGateway, ModelGatewayError  # noqa: E402
 from services.ngs_config import redact_secrets, resolve_safe_path  # noqa: E402
@@ -288,6 +288,26 @@ class TestNGSPlatform(unittest.TestCase):
         for ex in resumed["executions"]:
             self.assertEqual(ex["execution_mode"], "deterministic_fallback")
             self.assertEqual(ex["fallback_used"], 1)
+
+    def test_different_requests_never_share_files(self) -> None:
+        requests = [
+            "Design creature capture stamina system for region one",
+            "Design creature capture stamina system for boss fights",
+            "戦闘",
+            "捕獲",
+            "Thiết kế hệ thống",
+            "Thiet ke he thong",
+        ]
+        slugs = [_slugify(r) for r in requests]
+        self.assertEqual(len(set(slugs)), len(requests))
+        self.assertTrue(slugs[4].startswith("thiet_ke_he_thong_"))
+        self.assertTrue(_slugify("Đấu trường").startswith("dau_truong_"))
+        self.assertEqual(_slugify(" Stamina System "), _slugify("stamina system"))
+
+        orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)
+        for text in requests[:2]:
+            self.assertEqual(orch.run_vertical_slice("MONSTERBOUND", text)["run"]["status"], "COMPLETED")
+        self.assertEqual(len(list((self.tmp_root / "game-workspace/MONSTERBOUND/src").iterdir())), 2)
 
     def test_dependency_validation_and_retry_exhaustion(self) -> None:
         orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)

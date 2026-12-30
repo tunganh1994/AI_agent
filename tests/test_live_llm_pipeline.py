@@ -17,10 +17,11 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
-from ngs_orchestrator.orchestrator import _parse_verdict  # noqa: E402
+from ngs_orchestrator.orchestrator import _parse_verdict, _slugify  # noqa: E402
 from services.model_gateway_bridge import ModelGateway, ModelGatewayError  # noqa: E402
 from services.ngs_config import get_models_config  # noqa: E402
 
+SLUG = _slugify("Stamina system")
 REPLIES = {
     "Director": "BRIEF_FROM_LLM",
     "Architect": "ARCH_FROM_LLM",
@@ -94,9 +95,9 @@ class TestLiveLLMPipeline(unittest.TestCase):
         self.assertEqual(result["execution_mode"], "live_llm")
         self.assertEqual({e["provider"] for e in result["executions"]}, {"local_inference"})
 
-        self.assertEqual(self._file("docs/stamina_system_architecture.md"), "ARCH_FROM_LLM")
-        self.assertIn("IMPL_FROM_LLM", self._file("src/stamina_system_spec.md"))
-        self.assertIn("Looks complete.", self._file("tests/stamina_system_qa_report.md"))
+        self.assertEqual(self._file(f"docs/{SLUG}_architecture.md"), "ARCH_FROM_LLM")
+        self.assertIn("IMPL_FROM_LLM", self._file(f"src/{SLUG}_spec.md"))
+        self.assertIn("Looks complete.", self._file(f"tests/{SLUG}_qa_report.md"))
 
         self.assertIn("BRIEF_FROM_LLM", self._prompt("Architect"))
         self.assertIn("ARCH_FROM_LLM", self._prompt("Producer"))
@@ -114,7 +115,7 @@ class TestLiveLLMPipeline(unittest.TestCase):
                 result = self._run()
                 self.assertEqual(result["run"]["status"], "FAILED")
                 self.assertEqual(result["qa_status"], "FAIL")
-                self.assertIn("**Verdict**: `FAIL`", self._file("tests/stamina_system_qa_report.md"))
+                self.assertIn("**Verdict**: `FAIL`", self._file(f"tests/{SLUG}_qa_report.md"))
 
     def test_automatic_checks_override_model_pass(self) -> None:
         self.replies["Gameplay Developer"] = "Too short"
@@ -124,7 +125,7 @@ class TestLiveLLMPipeline(unittest.TestCase):
         self.replies["QA Engineer"] = "VERDICT: FAIL"
         run_id = self._run()["run"]["run_id"]
         self.replies["QA Engineer"] = "VERDICT: PASS"
-        spec = self.root / "game-workspace/MONSTERBOUND/src/stamina_system_spec.md"
+        spec = self.root / f"game-workspace/MONSTERBOUND/src/{SLUG}_spec.md"
         spec.write_text("Another run replaced this file with unrelated content, long enough.", encoding="utf-8")
         self.assertEqual(self.orch.resume_run(run_id)["qa_status"], "FAIL")
 
@@ -137,7 +138,7 @@ class TestLiveLLMPipeline(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, message):
                     self._run()
                 self.assertEqual(self.store.list_runs()[0]["status"], "FAILED")
-                self.assertFalse((self.root / "game-workspace/MONSTERBOUND/docs/stamina_system_architecture.md").exists())
+                self.assertFalse((self.root / f"game-workspace/MONSTERBOUND/docs/{SLUG}_architecture.md").exists())
 
     def test_provider_without_models_is_reported(self) -> None:
         config = get_models_config()
