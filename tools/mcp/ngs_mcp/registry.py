@@ -24,6 +24,11 @@ from ngs_graphics import (  # noqa: E402
     validate_asset_directory,
     validate_asset_naming,
 )
+from ngs_graphics.studio_ops import (  # noqa: E402
+    generate_idle_animation,
+    pack_spritesheet,
+    run_style_experiments,
+)
 
 
 # A key-shaped token, not words such as "risk-reward" or "task-based".
@@ -359,6 +364,45 @@ class MCPToolRegistry:
                 handler=self._tool_ref_validate_mandatory,
             )
         )
+        self.register(
+            ToolDefinition(
+                name="graphics.run_experiment",
+                category="graphics_production",
+                description="Run multiple cel-shading/outline experiments in experiments/, score deterministically, and promote the best candidate to generated/.",
+                input_schema={"source_path": "string", "experiments_dir": "string", "generated_dir": "string", "asset_id": "string"},
+                output_schema={"ok": "bool", "selected_experiment": "string", "promoted_to_generated": "string", "promoted_sha256": "string"},
+                risk_level="medium",
+                timeout_seconds=30,
+                available=True,
+                handler=self._tool_graphics_run_experiment,
+            )
+        )
+        self.register(
+            ToolDefinition(
+                name="graphics.generate_animation",
+                category="graphics_production",
+                description="Generate real animated PNG frames, packed spritesheet PNG, atlas JSON, and Godot 4 SpriteFrames .tres.",
+                input_schema={"base_sprite_path": "string", "output_dir": "string", "asset_id": "string", "action_name": "string?", "frame_count": "int?"},
+                output_schema={"ok": "bool", "frames": "string[]", "spritesheet": "string", "godot_spriteframes": "string"},
+                risk_level="medium",
+                timeout_seconds=30,
+                available=True,
+                handler=self._tool_graphics_generate_animation,
+            )
+        )
+        self.register(
+            ToolDefinition(
+                name="graphics.pack_spritesheet",
+                category="graphics_production",
+                description="Pack equal-size RGBA PNG frames into a single spritesheet PNG + atlas metadata JSON.",
+                input_schema={"frame_paths": "string[]", "output_png": "string", "output_atlas_json": "string?"},
+                output_schema={"spritesheet_path": "string", "frame_count": "int", "sha256": "string"},
+                risk_level="medium",
+                timeout_seconds=30,
+                available=True,
+                handler=self._tool_graphics_pack_spritesheet,
+            )
+        )
 
     def _tool_fs_list(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         target = resolve_safe_path(args.get("path", "game-workspace"), root=ctx["repo_root"])
@@ -518,3 +562,30 @@ class MCPToolRegistry:
             return {"ok": False, "error_code": "MANIFEST_NOT_FOUND", "checked": 0, "failures": [{"path": str(target)}]}
         rm = ReferenceManager(target)
         return rm.validate_mandatory_references()
+
+    def _tool_graphics_run_experiment(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        src = resolve_safe_path(args["source_path"], root=ctx["repo_root"])
+        exp_dir = resolve_safe_path(args["experiments_dir"], root=ctx["repo_root"], require_write_whitelist=True)
+        gen_dir = resolve_safe_path(args["generated_dir"], root=ctx["repo_root"], require_write_whitelist=True)
+        return run_style_experiments(src, exp_dir, gen_dir, str(args["asset_id"]))
+
+    def _tool_graphics_generate_animation(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        base = resolve_safe_path(args["base_sprite_path"], root=ctx["repo_root"])
+        out_dir = resolve_safe_path(args["output_dir"], root=ctx["repo_root"], require_write_whitelist=True)
+        return generate_idle_animation(
+            base_sprite_path=base,
+            output_dir=out_dir,
+            asset_id=str(args["asset_id"]),
+            action_name=str(args.get("action_name", "idle")),
+            frame_count=int(args.get("frame_count", 4)),
+        )
+
+    def _tool_graphics_pack_spritesheet(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        frames = [resolve_safe_path(p, root=ctx["repo_root"]) for p in args.get("frame_paths", [])]
+        out_png = resolve_safe_path(args["output_png"], root=ctx["repo_root"], require_write_whitelist=True)
+        out_atlas = (
+            resolve_safe_path(args["output_atlas_json"], root=ctx["repo_root"], require_write_whitelist=True)
+            if args.get("output_atlas_json")
+            else None
+        )
+        return pack_spritesheet(frames, out_png, out_atlas)

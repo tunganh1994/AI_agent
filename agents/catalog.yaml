@@ -194,6 +194,7 @@ agents:
       - asset.validate_image
       - asset.validate_naming
       - asset.register
+      - graphics.run_experiment
       - image.generate
       - memory.read
     max_retries: 2
@@ -213,6 +214,8 @@ agents:
       - asset.inspect
       - asset.validate_image
       - asset.register
+      - graphics.generate_animation
+      - graphics.pack_spritesheet
       - memory.read
     max_retries: 2
     can_approve_own_work: false
