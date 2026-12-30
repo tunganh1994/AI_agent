@@ -1,0 +1,17 @@
+# Run live subsystem health checks for NEXUS GAME STUDIO
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $RepoRoot
+
+Write-Host "=== NGS LOCAL HEALTH CHECK ==="
+$VenvPy = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+Write-Host ("Venv Python : " + (Test-Path $VenvPy))
+Write-Host (".env file   : " + (Test-Path (Join-Path $RepoRoot ".env")))
+
+try {
+    $h = Invoke-RestMethod -Uri "http://127.0.0.1:8787/api/health" -TimeoutSec 5
+    Write-Host ("API Server  : OK (" + $h.service + " / " + $h.runtime + ")")
+    $d = Invoke-RestMethod -Uri "http://127.0.0.1:8787/api/dashboard" -TimeoutSec 5
+    Write-Host ("Dashboard   : projects=" + $d.projects_count + " runs=" + $d.runs_count + " tasks=" + $d.tasks_count + " assets=" + $d.assets_count)
+} catch {
+    Write-Host ("API Server  : OFFLINE (" + $_.Exception.Message + ")")
+}

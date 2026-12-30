@@ -2,12 +2,20 @@
 
 Report Date: `2026-12-30`
 
-## High Priority
+## Resolved in Phase 1.5
 
-1. **Hyphenated Directory Import Bridge**: `services/agent-orchestrator/` and `services/model-gateway/` contain hyphens, requiring `sys.path.insert` and `services/model_gateway_bridge.py`. Moving to clean Python package naming or editable install (`pyproject.toml`) will improve maintainability.
-2. **No Automatic Resume Executor**: `workflow_runs.checkpoint_json` is persisted after every stage, but there is no `resume_run(run_id)` method wired up yet to restart a failed or interrupted run from its last checkpoint.
-3. **Sequential Execution Only**: `AgentOrchestrator.run_vertical_slice()` runs the 5 stages sequentially; parallel execution of independent tasks (e.g., Design + Narrative + Research) is not yet implemented.
-4. **No Native Model Provider Adapters for Anthropic/Gemini**: `ModelGateway.invoke()` currently executes HTTP calls only for `openai_compatible` and `openai` provider types; `anthropic` and `gemini` exist in `config/models.yaml` only.
+- ~~No Automatic Resume Executor~~ — `AgentOrchestrator.resume_run(run_id)` and `POST /api/runs/<run_id>/resume` implemented and tested.
+- ~~Deterministic fallback indistinguishable from live LLM~~ — explicit `execution_mode`, `fallback_used`, `validation_result` columns persisted and displayed in UI.
+- ~~No duplicate active run protection~~ — `DuplicateRunError` (HTTP `409`) implemented and tested.
+- ~~No task dependency validation~~ — `_assert_dependencies_completed()` implemented and tested.
+- ~~No retry exhaustion test~~ — bounded retries and `FAILED` exhaustion tested.
+- ~~Image model could be selected for chat~~ — `ModelGateway.select_model()` enforces capability matching.
+
+## High Priority (Remaining)
+
+1. **Hyphenated Directory Import Bridge**: `services/agent-orchestrator/` and `services/model-gateway/` contain hyphens, requiring `sys.path.insert` and `services/model_gateway_bridge.py`.
+2. **Parallel Execution Only Partially Ready**: `AgentOrchestrator` currently runs stages sequentially; parallel execution of independent tasks (e.g., Design + Narrative + Research) is not yet implemented.
+3. **No Native Model Provider Adapters for Anthropic/Gemini**: `ModelGateway.invoke()` currently executes HTTP calls only for `openai_compatible` and `openai` provider types; `anthropic` and `gemini` exist in `config/models.yaml` only.
 
 ## Medium Priority
 

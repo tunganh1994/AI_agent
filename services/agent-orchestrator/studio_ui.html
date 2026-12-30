@@ -138,8 +138,8 @@
           ${d.tasks.map(t => `<tr><td>${esc(t.task_id)}</td><td>${esc(t.assigned_agent)}</td><td>${esc(t.title)}</td><td>${badge(t.status)}</td><td>${t.retry_count}/${t.max_retries}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No tasks yet.</td></tr>'}</table></div>`;
         } else if (activeTab === 'executions') {
           const d = await api('/api/executions');
-          c.innerHTML = `<div class="card"><table><tr><th>Execution</th><th>Agent</th><th>Provider / Model</th><th>Tokens</th><th>Cost</th><th>State</th></tr>
-          ${d.executions.map(e => `<tr><td>${esc(e.execution_id)}</td><td>${esc(e.agent_id)}</td><td>${esc(e.provider)} / ${esc(e.model)}</td><td>${e.prompt_tokens + e.completion_tokens}</td><td>$${Number(e.estimated_cost_usd).toFixed(5)}</td><td>${badge(e.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="label">No executions yet.</td></tr>'}</table></div>`;
+          c.innerHTML = `<div class="card"><table><tr><th>Execution</th><th>Agent</th><th>Mode</th><th>Provider / Model</th><th>Tokens</th><th>Cost</th><th>QA</th><th>State</th></tr>
+          ${d.executions.map(e => `<tr><td>${esc(e.execution_id)}</td><td>${esc(e.agent_id)}</td><td>${badge(e.execution_mode || (e.fallback_used ? 'deterministic_fallback' : 'live_llm'))}</td><td>${esc(e.provider)} / ${esc(e.model)}</td><td>${e.prompt_tokens + e.completion_tokens}</td><td>$${Number(e.estimated_cost_usd).toFixed(5)}</td><td>${esc(e.validation_result || 'PENDING')}</td><td>${badge(e.state)}</td></tr>`).join('') || '<tr><td colspan="8" class="label">No executions yet.</td></tr>'}</table></div>`;
         } else if (activeTab === 'agents') {
           const d = await api('/api/agents');
           c.innerHTML = `<div class="card"><table><tr><th>ID</th><th>Name</th><th>Department</th><th>Tier</th><th>Allowed Tools</th></tr>

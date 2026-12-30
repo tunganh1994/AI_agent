@@ -19,6 +19,7 @@ if str(_ORCH_DIR) not in sys.path:
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
+from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
 from services.ngs_config import load_dotenv_file, redact_secrets  # noqa: E402
 
 STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
@@ -168,6 +169,12 @@ def create_handler(state: NGSAppState):
                     self._send_json(201, result)
                     return
 
+                if path.startswith("/api/runs/") and path.endswith("/resume"):
+                    run_id = path[len("/api/runs/") : -len("/resume")].strip("/")
+                    result = state.orchestrator.resume_run(run_id)
+                    self._send_json(200, result)
+                    return
+
                 if path == "/api/assets":
                     asset = state.store.register_asset(
                         project_id=str(body.get("project_id", "MONSTERBOUND")),
@@ -230,6 +237,10 @@ def create_handler(state: NGSAppState):
                     return
 
                 self._send_json(404, {"error": f"Not found: {path}"})
+            except DuplicateRunError as exc:
+                self._send_json(409, {"error": str(exc), "code": "DUPLICATE_RUN"})
+            except DependencyError as exc:
+                self._send_json(409, {"error": str(exc), "code": "DEPENDENCY_BLOCKED"})
             except AssetGovernanceError as exc:
                 self._send_json(409, {"error": str(exc), "code": "ASSET_GOVERNANCE_VIOLATION"})
             except PermissionError as exc:

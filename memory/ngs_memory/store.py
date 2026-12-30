@@ -143,6 +143,9 @@ class MemoryStore:
                     prompt_tokens INTEGER NOT NULL DEFAULT 0,
                     completion_tokens INTEGER NOT NULL DEFAULT 0,
                     estimated_cost_usd REAL NOT NULL DEFAULT 0.0,
+                    execution_mode TEXT NOT NULL DEFAULT 'deterministic_fallback',
+                    fallback_used INTEGER NOT NULL DEFAULT 1,
+                    validation_result TEXT NOT NULL DEFAULT 'PENDING',
                     error TEXT,
                     started_at TEXT NOT NULL,
                     completed_at TEXT
@@ -271,6 +274,18 @@ class MemoryStore:
                 );
                 """
             )
+            # Safe additive migrations for pre-existing local SQLite databases
+            existing_cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(executions)").fetchall()
+            }
+            for col_name, col_ddl in (
+                ("execution_mode", "TEXT NOT NULL DEFAULT 'deterministic_fallback'"),
+                ("fallback_used", "INTEGER NOT NULL DEFAULT 1"),
+                ("validation_result", "TEXT NOT NULL DEFAULT 'PENDING'"),
+            ):
+                if col_name not in existing_cols:
+                    self._conn.execute(f"ALTER TABLE executions ADD COLUMN {col_name} {col_ddl}")
             self._conn.commit()
 
     def _row_to_dict(self, row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -583,6 +598,9 @@ class MemoryStore:
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
         estimated_cost_usd: float = 0.0,
+        execution_mode: str = "deterministic_fallback",
+        fallback_used: bool = True,
+        validation_result: str = "PENDING",
         error: str | None = None,
     ) -> dict[str, Any]:
         now = utc_now()
@@ -591,7 +609,8 @@ class MemoryStore:
                 """
                 UPDATE executions
                 SET state=?, provider=?, model=?, output_summary=?, tool_history_json=?,
-                    prompt_tokens=?, completion_tokens=?, estimated_cost_usd=?, error=?, completed_at=?
+                    prompt_tokens=?, completion_tokens=?, estimated_cost_usd=?,
+                    execution_mode=?, fallback_used=?, validation_result=?, error=?, completed_at=?
                 WHERE execution_id=?
                 """,
                 (
@@ -603,6 +622,9 @@ class MemoryStore:
                     prompt_tokens,
                     completion_tokens,
                     estimated_cost_usd,
+                    execution_mode,
+                    1 if fallback_used else 0,
+                    validation_result,
                     error,
                     now,
                     execution_id,

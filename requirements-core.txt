@@ -1,0 +1,2 @@
+# Minimal reproducible dependencies for NGS core runtime (no large ML packages)
+PyYAML>=6.0.2

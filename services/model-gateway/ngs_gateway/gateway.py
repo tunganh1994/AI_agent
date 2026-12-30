@@ -141,6 +141,41 @@ class ModelGateway:
                 "detail": redact_secrets(str(exc)),
             }
 
+    def select_model(
+        self,
+        required_capability: str = "chat",
+        preferred_provider: str | None = None,
+        preferred_model: str | None = None,
+        tier: str | None = None,
+    ) -> tuple[str, str]:
+        """Select a provider/model matching the required capability.
+
+        Never routes chat/reasoning requests to image-generation-only models.
+        """
+        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER", "openai_compatible_local")
+        spec = self.providers.get(provider_id, {})
+        models = spec.get("models", {})
+
+        if preferred_model and preferred_model in models:
+            caps = set(models[preferred_model].get("capabilities", []))
+            if required_capability in caps:
+                return provider_id, preferred_model
+            raise ModelGatewayError(
+                f"Model '{preferred_model}' on provider '{provider_id}' does not support capability '{required_capability}' (has: {sorted(caps)})."
+            )
+
+        for model_name, model_spec in models.items():
+            caps = set(model_spec.get("capabilities", []))
+            if required_capability in caps and (tier is None or model_spec.get("tier") == tier):
+                return provider_id, model_name
+
+        for model_name, model_spec in models.items():
+            caps = set(model_spec.get("capabilities", []))
+            if required_capability in caps:
+                return provider_id, model_name
+
+        return self.fallback_provider, "ngs-structured-planner-v1"
+
     def estimate_cost(self, provider_id: str, model: str, prompt_tokens: int, completion_tokens: int) -> float:
         spec = self.providers.get(provider_id, {})
         model_spec = spec.get("models", {}).get(model, {})
@@ -159,6 +194,7 @@ class ModelGateway:
         tier: str = "balanced",
         preferred_provider: str | None = None,
         preferred_model: str | None = None,
+        required_capability: str = "chat",
         allow_fallback: bool = True,
         project_id: str | None = None,
         run_id: str | None = None,
@@ -167,7 +203,13 @@ class ModelGateway:
     ) -> ModelResponse:
         """Invoke a configured model or explicitly fall back to deterministic local execution."""
         live_enabled = os.environ.get("NGS_ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes")
-        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER", "openai_compatible_local")
+        selected_provider, selected_model = self.select_model(
+            required_capability=required_capability,
+            preferred_provider=preferred_provider,
+            preferred_model=preferred_model,
+            tier=tier,
+        )
+        provider_id = selected_provider
         spec = self.providers.get(provider_id)
 
         last_error: str | None = None
@@ -178,7 +220,7 @@ class ModelGateway:
             if api_key_env and not api_key:
                 last_error = f"Missing API key environment variable: {api_key_env}"
             else:
-                model = preferred_model or next(iter(spec.get("models", {}).keys()), "default-chat")
+                model = selected_model
                 base_url_env = spec.get("base_url_env", "")
                 base_url = (os.environ.get(base_url_env) if base_url_env else None) or spec.get("default_base_url", "")
                 timeout = int(spec.get("timeout_seconds", 30))

@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
+from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
 from ngs_server import create_server  # noqa: E402
 from services.model_gateway_bridge import ModelGateway, ModelGatewayError  # noqa: E402
 from services.ngs_config import redact_secrets, resolve_safe_path  # noqa: E402
@@ -202,6 +203,55 @@ class TestNGSPlatform(unittest.TestCase):
             server.shutdown()
             server.server_close()
             server.ngs_state.store.close()  # type: ignore[attr-defined]
+
+    def test_capability_routing_blocks_image_model_for_chat(self) -> None:
+        gw = ModelGateway(store=self.store)
+        with self.assertRaises(ModelGatewayError):
+            gw.select_model(required_capability="chat", preferred_provider="openai_compatible_local", preferred_model="gpt-image-2.6")
+        provider, model = gw.select_model(required_capability="image_generation", preferred_provider="openai_compatible_local")
+        self.assertEqual(provider, "openai_compatible_local")
+        self.assertEqual(model, "gpt-image-2.6")
+
+    def test_resume_run_duplicate_protection_and_execution_mode(self) -> None:
+        orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)
+        # Duplicate active run protection
+        active = self.store.create_run("MONSTERBOUND", "Build quest tracker")
+        with self.assertRaises(DuplicateRunError):
+            orch.run_vertical_slice("MONSTERBOUND", "Build quest tracker")
+
+        # Resume from checkpoint completes all remaining stages cleanly
+        resumed = orch.resume_run(active["run_id"])
+        self.assertEqual(resumed["run"]["status"], "COMPLETED")
+        self.assertEqual(resumed["execution_mode"], "deterministic_fallback")
+        self.assertTrue(resumed["fallback_used"])
+        self.assertEqual(resumed["qa_status"], "PASS")
+        for ex in resumed["executions"]:
+            self.assertEqual(ex["execution_mode"], "deterministic_fallback")
+            self.assertEqual(ex["fallback_used"], 1)
+
+    def test_dependency_validation_and_retry_exhaustion(self) -> None:
+        orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)
+        t1 = self.store.create_task("MONSTERBOUND", "Parent", "director", status="READY")
+        t2 = self.store.create_task("MONSTERBOUND", "Child", "architect", status="READY", dependencies=[t1["task_id"]])
+        with self.assertRaises(DependencyError):
+            orch._assert_dependencies_completed(t2["task_id"])
+
+        # Retry exhaustion marks task FAILED after max_retries + 1 attempts
+        t3 = self.store.create_task("MONSTERBOUND", "Bad Tool", "director", status="READY")
+        with self.assertRaises(RuntimeError):
+            orch._run_agent_step(
+                run_id=None,  # type: ignore[arg-type]
+                project_id="MONSTERBOUND",
+                task_id=t3["task_id"],
+                agent_id="director",
+                prompt="Should fail",
+                deterministic_output="never",
+                tool_calls=[("fs.write", {"path": "game-workspace/MONSTERBOUND/x.md", "content": "denied"})],
+                max_retries=1,
+            )
+        failed_task = self.store.get_task(t3["task_id"])
+        self.assertEqual(failed_task["status"], "FAILED")
+        self.assertEqual(failed_task["retry_count"], 1)
 
 
 if __name__ == "__main__":
