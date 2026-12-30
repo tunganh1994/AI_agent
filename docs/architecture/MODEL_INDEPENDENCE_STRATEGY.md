@@ -6,7 +6,7 @@ Target Hardware: **Windows 11 Pro · 16 GB RAM · NVIDIA GTX 1650 (4 GB VRAM) ·
 ## 1. Investigation of `192.168.50.222:8317`
 
 ### Evidence Collected
-- **Where it came from**: Defined only as a test endpoint reference in the initial project directive, then placed as `default_base_url` in `config/models.yaml` and `NGS_PRIMARY_BASE_URL` in `.env.example`.
+- **Where it came from**: Defined only as a test endpoint reference in the initial project directive, then temporarily placed as `default_base_url` in `config/models.yaml` and `NGS_PRIMARY_BASE_URL` in `.env.example`. As of commit `93fc2a4`, it has been demoted to `optional_remote_openai_compatible` using `NGS_REMOTE_OPENAI_BASE_URL` / `NGS_REMOTE_OPENAI_API_KEY`, and `default_provider` is `deterministic_local`.
 - **Code coupling**: `services/model-gateway/ngs_gateway/gateway.py` does **not** hardcode this IP or port anywhere in Python code.
 - **Network probe (verified)**:
   - TCP `192.168.50.222:8317`: **Reachable (`True`)**.

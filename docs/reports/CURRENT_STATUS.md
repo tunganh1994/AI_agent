@@ -7,7 +7,7 @@ Target Development Branch: `develop` (branching before any merge to `main`)
 
 ## Executive Summary
 
-The local implementation **exists and runs end-to-end**, with 6/6 automated tests passing and a working zero-dependency vertical slice (`Director -> Architect -> Producer -> Gameplay Developer -> Independent QA`). It had previously **not been committed or pushed to GitHub** (`main` was unborn with zero commits). This handoff synchronizes all actual implementation files and reports onto the `develop` branch for independent review.
+The local implementation **exists and runs end-to-end**, with **11/11 automated tests passing** in `.venv\` and a working zero-dependency vertical slice (`Director -> Architect -> Producer -> Gameplay Developer -> Independent QA`). Default startup uses `deterministic_local` (`NGS_ENABLE_LIVE_LLM=false`) with zero remote AI connectivity required. All current code and documentation are synchronized on the `develop` branch (`main` untouched).
 
 ## Actual Environment & Technology Versions (Phase 1.5 Verified)
 

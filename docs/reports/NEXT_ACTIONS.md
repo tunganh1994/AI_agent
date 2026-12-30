@@ -6,7 +6,7 @@ Report Date: `2026-12-30` (Aligned with 7-Phase Local-First Roadmap)
 
 1. **Local Inference Runtime Choice**: `llama.cpp` (`llama-server`, lighter + exact VRAM layer control) vs `Ollama` (simpler DX) for the 16 GB RAM / GTX 1650 4 GB VRAM benchmark.
 2. **External 500 GB SSD Path**: Exact drive letter/folder to store benchmarked local models and Godot build caches so `C:` (48.69 GB free) stays clear.
-3. **Role of `192.168.50.222:8317`**: Confirm whether this optional remote self-hosted endpoint should remain configured in `config/models.yaml` as an optional profile (and provide `NGS_MODEL_API_KEY` only if you want to verify its models/capabilities).
+3. **Role of `192.168.50.222:8317`**: Confirm whether this optional remote self-hosted endpoint should remain configured in `config/models.yaml` as an optional profile (and provide `NGS_REMOTE_OPENAI_API_KEY` only if you want to verify its models/capabilities).
 4. **Godot 4.x Installation**: Confirm whether to install Godot 4.x on this laptop now for Phase 4 CLI integration.
 5. **Node.js 20+ Timing**: Keep Python built-in Studio UI as the single active UI until Phase 6, or install Node.js 20+ earlier for React/Vite migration.
 

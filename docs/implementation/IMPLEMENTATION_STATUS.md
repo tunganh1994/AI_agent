@@ -9,7 +9,7 @@ Last Updated: `2026-12-30`
 - **Git**: `2.45.1.windows.1` — **Verified**
 - **Node.js / npm / pnpm**: **Not installed** (blocker for compiling `apps/studio-ui` and `apps/api-server` TypeScript packages locally)
 - **Godot Engine**: **Not installed** (blocker for live Godot execution/screenshot capture)
-- **Model Endpoint (`http://192.168.50.222:8317/v1/models`)**: **Reachable, returned HTTP `401 Unauthorized`** (blocker for live LLM/image calls until `NGS_MODEL_API_KEY` is provided in `.env`)
+- **Model Endpoint (`http://192.168.50.222:8317/v1/models`)**: **Optional profile (`optional_remote_openai_compatible`) — reachable, returned HTTP `401 Unauthorized`** (live calls blocked until `NGS_REMOTE_OPENAI_API_KEY` is provided in `.env`; default startup uses `deterministic_local`)
 
 ## Phase Progress
 
@@ -25,6 +25,6 @@ Last Updated: `2026-12-30`
 
 ## Minimum Human Actions Required for Full External Integration
 
-1. **API Key for Local Endpoint**: Copy `.env.example` to `.env` and set `NGS_MODEL_API_KEY` for `http://192.168.50.222:8317/v1` (or set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`).
+1. **API Key for Optional Remote Endpoint**: Copy `.env.example` to `.env` and set `NGS_REMOTE_OPENAI_BASE_URL` / `NGS_REMOTE_OPENAI_API_KEY` only if you want to connect to `http://192.168.50.222:8317/v1` (or set `OPENAI_API_KEY`). Note: Anthropic/Gemini HTTP adapters are config-only and not yet implemented.
 2. **Node.js 20+ (Optional)**: Install Node.js to build and run the standalone `apps/api-server` (Fastify) and `apps/studio-ui` (React + Vite) scaffolds. The built-in Python Studio UI works without Node.js.
 3. **Godot 4.x (Optional)**: Install Godot and set `GODOT_BIN` in `.env` to enable live headless project inspection/tests via the Godot adapter.

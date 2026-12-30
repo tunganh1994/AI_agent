@@ -12,6 +12,6 @@
 
 ## Verified Environment Probe (2026-12-30)
 
-- Target profile: `openai_compatible_local` -> `http://192.168.50.222:8317/v1`
+- Target profile (optional): `optional_remote_openai_compatible` -> `http://192.168.50.222:8317/v1`
 - Probe result: Reachable over HTTP, returned **`401 Unauthorized`** (API key required)
-- Action required: Provide `NGS_MODEL_API_KEY` in local `.env` before enabling live calls.
+- Action required: Optional only — provide `NGS_REMOTE_OPENAI_API_KEY` and `NGS_REMOTE_OPENAI_BASE_URL` in local `.env` before enabling live calls. Default startup uses `deterministic_local`.

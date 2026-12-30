@@ -22,7 +22,7 @@ flowchart LR
 - **Implementation Tasks**: Completed (repo layout, `.venv`, `requirements-core.txt`, `scripts/*.ps1`, `config/*.yaml`, `docs/architecture/*`).
 - **Dependencies**: Python 3.13.17, Git 2.45+, PyYAML.
 - **Acceptance Criteria**: Single-command start (`scripts/start_ngs.ps1`), health check reports real DB/service status, clean stop, `.env` never committed.
-- **Tests**: 9/9 unit & integration tests passing in `.venv`; PS script E2E verified (`setup -> start -> health_check -> stop`).
+- **Tests**: 11/11 unit & integration tests passing in `.venv`; PS script E2E verified (`setup -> start -> health_check -> stop`).
 - **Risks**: Windows PowerShell `Restricted` policy requires `-ExecutionPolicy Bypass`; `C:` drive has 48.69 GB free (store future models/builds on external SSD).
 - **Deliverables**: Working localhost runtime at `http://127.0.0.1:8787`, docs, CI workflow.
 

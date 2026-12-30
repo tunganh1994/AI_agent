@@ -23,7 +23,7 @@ Because Python 3.13 is available and Node.js is not yet installed in this enviro
 ## Quick Start (Zero Extra Dependencies)
 
 ### 1. Configure environment
-Copy `.env.example` to `.env` and optionally set `NGS_MODEL_API_KEY` (never commit `.env`).
+Copy `.env.example` to `.env` only if you want to configure optional remote/cloud providers (e.g. `NGS_REMOTE_OPENAI_BASE_URL` and `NGS_REMOTE_OPENAI_API_KEY`). Default startup uses `deterministic_local` and requires no `.env` or API keys.
 
 ```powershell
 Copy-Item .env.example .env

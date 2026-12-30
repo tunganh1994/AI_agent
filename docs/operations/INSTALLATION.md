@@ -23,5 +23,5 @@
 ## Optional External Components
 
 - **Node.js 20+**: Required only if you want to run the TypeScript `apps/api-server` (Fastify) and `apps/studio-ui` (React + Vite) scaffolds directly.
-- **API Keys**: Set `NGS_MODEL_API_KEY` (for `http://192.168.50.222:8317/v1`) or cloud provider keys in `.env` and set `NGS_ENABLE_LIVE_LLM=true`.
+- **API Keys (Optional)**: Set `NGS_REMOTE_OPENAI_BASE_URL` and `NGS_REMOTE_OPENAI_API_KEY` (for optional remote OpenAI-compatible endpoints such as `http://192.168.50.222:8317/v1`) or `OPENAI_API_KEY` in `.env` and set `NGS_ENABLE_LIVE_LLM=true`. Default startup uses `deterministic_local` and requires no keys.
 - **Godot 4.x**: Set `GODOT_BIN` in `.env` to enable live headless Godot engine inspection.
