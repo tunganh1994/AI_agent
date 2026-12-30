@@ -232,6 +232,7 @@ agents:
       - asset.validate_image
       - asset.check_duplicates
       - asset.validate_naming
+      - asset.validate_directory
       - ref.validate_mandatory
       - memory.read
       - memory.write_note
@@ -253,6 +254,7 @@ agents:
       - asset.inspect
       - asset.validate_image
       - asset.validate_naming
+      - asset.validate_directory
       - engine.inspect
       - memory.read
       - memory.write_note

@@ -17,7 +17,13 @@ _ASSET_TOOLS_DIR = REPO_ROOT / "tools" / "asset-tools"
 if str(_ASSET_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_ASSET_TOOLS_DIR))
 
-from ngs_graphics import ReferenceManager, detect_duplicates, inspect_image, validate_asset_naming  # noqa: E402
+from ngs_graphics import (  # noqa: E402
+    ReferenceManager,
+    detect_duplicates,
+    inspect_image,
+    validate_asset_directory,
+    validate_asset_naming,
+)
 
 
 # A key-shaped token, not words such as "risk-reward" or "task-based".
@@ -329,6 +335,19 @@ class MCPToolRegistry:
         )
         self.register(
             ToolDefinition(
+                name="asset.validate_directory",
+                category="asset_inspection",
+                description="Validate canonical asset subdirectories (approved/concept/review/rejected).",
+                input_schema={"path": "string"},
+                output_schema={"ok": "bool", "subdirs": "object", "missing_subdirs": "string[]"},
+                risk_level="low",
+                timeout_seconds=10,
+                available=True,
+                handler=self._tool_asset_validate_directory,
+            )
+        )
+        self.register(
+            ToolDefinition(
                 name="ref.validate_mandatory",
                 category="asset_governance",
                 description="Verify all mandatory references exist and match their recorded SHA-256 digests.",
@@ -487,6 +506,10 @@ class MCPToolRegistry:
 
     def _tool_asset_validate_naming(self, args: dict[str, Any], _ctx: dict[str, Any]) -> dict[str, Any]:
         return validate_asset_naming(str(args.get("filename", "")))
+
+    def _tool_asset_validate_directory(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        target = resolve_safe_path(args["path"], root=ctx["repo_root"])
+        return validate_asset_directory(target)
 
     def _tool_ref_validate_mandatory(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         manifest_rel = args.get("manifest_path") or f"game-workspace/{ctx.get('project_id') or 'MONSTERBOUND'}/references_manifest.json"

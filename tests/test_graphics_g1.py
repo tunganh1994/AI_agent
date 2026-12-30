@@ -264,10 +264,53 @@ class TestGraphicsG1(unittest.TestCase):
         with self.assertRaises(ToolPermissionError):
             reg.invoke("design_agent", "image.generate", {"prompt": "x", "asset_id": "CRT-001"}, project_id="MONSTERBOUND")
 
+        # art_qa_agent can validate canonical asset directories; design_agent cannot
+        asset_root = self.tmp / "game-workspace" / "MONSTERBOUND" / "CHAR-001_ARIS"
+        for sub in ("approved", "concept", "review", "rejected"):
+            (asset_root / sub).mkdir(parents=True)
+        dir_res = reg.invoke(
+            "art_qa_agent",
+            "asset.validate_directory",
+            {"path": "game-workspace/MONSTERBOUND/CHAR-001_ARIS"},
+            project_id="MONSTERBOUND",
+        )
+        self.assertTrue(dir_res["ok"])
+        with self.assertRaises(ToolPermissionError):
+            reg.invoke(
+                "design_agent",
+                "asset.validate_directory",
+                {"path": "game-workspace/MONSTERBOUND/CHAR-001_ARIS"},
+                project_id="MONSTERBOUND",
+            )
+
         inv = self.store.list_tool_invocations(project_id="MONSTERBOUND")
         statuses = {i["status"] for i in inv}
         self.assertIn("OK", statuses)
         self.assertIn("DENIED", statuses)
+
+    def test_verify_all_references_reports_missing_and_mismatch(self) -> None:
+        ok_file = self.tmp / "ok.md"
+        ok_file.write_text("# OK\n", encoding="utf-8")
+        tampered = self.tmp / "tampered.md"
+        tampered.write_text("# Original\n", encoding="utf-8")
+        gone = self.tmp / "gone.md"
+        gone.write_text("# Gone\n", encoding="utf-8")
+
+        rm = ReferenceManager(self.tmp / "game-workspace" / "MONSTERBOUND" / "all_refs.json")
+        rm.register_reference("REF-OK-1", "ENV-MASTER-001", "style_guide", ok_file, mandatory=True)
+        rm.register_reference("REF-BAD-1", "CHAR-001_ARIS", "visual_reference", tampered, mandatory=False)
+        rm.register_reference("REF-MISS-1", "CREATURE-001_EMBERCUB", "visual_reference", gone, mandatory=False)
+
+        tampered.write_text("# Changed\n", encoding="utf-8")
+        gone.unlink()
+
+        summary = rm.verify_all_references()
+        self.assertFalse(summary["ok"])
+        self.assertEqual(summary["error_code"], "REFERENCE_INTEGRITY_FAILED")
+        self.assertEqual(summary["checked"], 3)
+        self.assertEqual(summary["verified"], 1)
+        self.assertEqual(summary["missing"], 1)
+        self.assertEqual(summary["hash_mismatch"], 1)
 
 
 if __name__ == "__main__":
