@@ -12,12 +12,8 @@ Report Date: `2026-12-30` (Aligned with 7-Phase Local-First Roadmap)
 
 ## Immediate Next Actions
 
-1. **Review Architecture Reassessment Docs on `develop`**:
-   - [NGS_TARGET_ARCHITECTURE.md](../architecture/NGS_TARGET_ARCHITECTURE.md)
-   - [MODEL_INDEPENDENCE_STRATEGY.md](../architecture/MODEL_INDEPENDENCE_STRATEGY.md)
-   - [TOOL_EXECUTION_ARCHITECTURE.md](../architecture/TOOL_EXECUTION_ARCHITECTURE.md)
-   - [NGS_ROADMAP.md](../roadmap/NGS_ROADMAP.md)
-2. **Phase 1 — Demote `192.168.50.222:8317` in Config & Run Local Model Benchmark**: Once decisions #1 and #2 are confirmed, benchmark 1 Tier-A (`~3B Q4_K_M`) and 1 Tier-B (`~7B Q4_K_M`) model against the 5 NGS prompts before integrating into `ModelGateway`.
+1. **Phase 0 Accepted — Ready for Phase 1 Decision**: Confirm local runtime (`llama.cpp` vs `Ollama`) and external 500 GB SSD drive letter before executing [PHASE_1_BENCHMARK_PREPARATION.md](PHASE_1_BENCHMARK_PREPARATION.md).
+2. **Phase 1 — Run Benchmark & Add Local Adapter**: Execute the 5-prompt benchmark, record metrics, and only then implement `local_inference` in `ModelGateway`.
 3. **Phase 2 — Runtime Hardening**: Add per-step timeouts, JSON schema output validation, and SSE live event stream (`GET /api/events/stream`).
 4. **Phase 3 — Parallel DAG Scheduler**: Replace hardcoded 5-stage sequence in `orchestrator.py` with YAML-driven DAG scheduling + QA rejection/revision loop.
 5. **Phase 4 — Game Dev Toolchain**: Add `fs.patch`, allowlisted `process.run`, `git.branch_create`/`diff`/`commit`, `asset.validate_image`, and Godot CLI adapter.

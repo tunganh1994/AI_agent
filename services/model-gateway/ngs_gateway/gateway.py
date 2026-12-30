@@ -42,6 +42,7 @@ class ModelGateway:
         self.config = config or get_models_config()
         self.store = store
         self.providers: dict[str, dict[str, Any]] = self.config.get("providers", {})
+        self.default_provider: str = self.config.get("default_provider", "deterministic_local")
         self.fallback_provider: str = self.config.get("fallback_provider", "deterministic_local")
 
     def list_providers(self) -> list[dict[str, Any]]:
@@ -58,6 +59,8 @@ class ModelGateway:
                 {
                     "provider_id": pid,
                     "type": spec.get("type", ""),
+                    "adapter_status": spec.get("adapter_status", "unknown"),
+                    "optional": bool(spec.get("optional", False)),
                     "base_url": base_url,
                     "api_key_env": api_key_env,
                     "key_configured": has_key,
@@ -152,7 +155,7 @@ class ModelGateway:
 
         Never routes chat/reasoning requests to image-generation-only models.
         """
-        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER", "openai_compatible_local")
+        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER", self.default_provider)
         spec = self.providers.get(provider_id, {})
         models = spec.get("models", {})
 
@@ -213,8 +216,11 @@ class ModelGateway:
         spec = self.providers.get(provider_id)
 
         last_error: str | None = None
+        adapter_status = spec.get("adapter_status", "") if spec else ""
 
-        if live_enabled and spec and spec.get("type") in ("openai_compatible", "openai"):
+        if adapter_status in ("config_only_not_implemented", "planned_not_implemented"):
+            last_error = f"Provider '{provider_id}' adapter is '{adapter_status}' and cannot be invoked yet."
+        elif live_enabled and spec and spec.get("type") in ("openai_compatible", "openai"):
             api_key_env = spec.get("api_key_env", "")
             api_key = os.environ.get(api_key_env, "") if api_key_env else ""
             if api_key_env and not api_key:

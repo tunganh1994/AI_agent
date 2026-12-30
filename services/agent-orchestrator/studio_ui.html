@@ -158,8 +158,8 @@
           ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No approvals queued.</td></tr>'}</table></div>`;
         } else if (activeTab === 'models') {
           const d = await api('/api/models');
-          c.innerHTML = `<div class="card"><table><tr><th>Provider</th><th>Base URL</th><th>Key Env</th><th>Configured</th><th>Action</th><th>Live Probe</th></tr>
-          ${d.providers.map(p => `<tr><td>${esc(p.provider_id)}</td><td><code>${esc(p.base_url)}</code></td><td>${esc(p.api_key_env || 'none')}</td><td>${badge(p.key_configured ? 'OK' : 'MISSING')}</td><td><button class="secondary" onclick="checkHealth('${p.provider_id}')">Health Check</button></td><td id="health-${p.provider_id}" class="label">${esc(p.verified_status)}</td></tr>`).join('')}</table></div>`;
+          c.innerHTML = `<div class="card"><table><tr><th>Provider</th><th>Adapter Status</th><th>Optional</th><th>Base URL</th><th>Key Env</th><th>Configured</th><th>Action</th><th>Status</th></tr>
+          ${d.providers.map(p => `<tr><td>${esc(p.provider_id)}</td><td><code>${esc(p.adapter_status || 'unknown')}</code></td><td>${p.optional ? 'Yes' : 'No'}</td><td><code>${esc(p.base_url || '-')}</code></td><td>${esc(p.api_key_env || 'none')}</td><td>${badge(p.key_configured ? 'OK' : 'MISSING')}</td><td><button class="secondary" onclick="checkHealth('${p.provider_id}')">Health Check</button></td><td id="health-${p.provider_id}" class="label">${esc(p.verified_status)}</td></tr>`).join('')}</table></div>`;
         } else if (activeTab === 'tools') {
           const d = await api('/api/tools');
           c.innerHTML = `<div class="card"><table><tr><th>Tool</th><th>Category</th><th>Risk</th><th>Available</th><th>Description</th></tr>

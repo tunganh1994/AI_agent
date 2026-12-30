@@ -207,10 +207,51 @@ class TestNGSPlatform(unittest.TestCase):
     def test_capability_routing_blocks_image_model_for_chat(self) -> None:
         gw = ModelGateway(store=self.store)
         with self.assertRaises(ModelGatewayError):
-            gw.select_model(required_capability="chat", preferred_provider="openai_compatible_local", preferred_model="gpt-image-2.6")
-        provider, model = gw.select_model(required_capability="image_generation", preferred_provider="openai_compatible_local")
-        self.assertEqual(provider, "openai_compatible_local")
+            gw.select_model(
+                required_capability="chat",
+                preferred_provider="optional_remote_openai_compatible",
+                preferred_model="gpt-image-2.6",
+            )
+        with self.assertRaises(ModelGatewayError):
+            gw.select_model(
+                required_capability="coding",
+                preferred_provider="optional_remote_openai_compatible",
+                preferred_model="gpt-image-2.6",
+            )
+        provider, model = gw.select_model(
+            required_capability="image_generation",
+            preferred_provider="optional_remote_openai_compatible",
+        )
+        self.assertEqual(provider, "optional_remote_openai_compatible")
         self.assertEqual(model, "gpt-image-2.6")
+
+    def test_default_provider_no_remote_required_and_adapter_accuracy(self) -> None:
+        gw = ModelGateway(store=self.store)
+        self.assertEqual(gw.default_provider, "deterministic_local")
+        providers = {p["provider_id"]: p for p in gw.list_providers()}
+        self.assertEqual(providers["deterministic_local"]["adapter_status"], "implemented_local_fallback")
+        self.assertTrue(providers["optional_remote_openai_compatible"]["optional"])
+        self.assertEqual(providers["anthropic"]["adapter_status"], "config_only_not_implemented")
+        self.assertEqual(providers["gemini"]["adapter_status"], "config_only_not_implemented")
+        self.assertEqual(providers["local_inference"]["adapter_status"], "planned_not_implemented")
+
+        for unimpl in ("anthropic", "gemini", "local_inference"):
+            with self.assertRaises(ModelGatewayError):
+                gw.invoke(agent_id="director", prompt="hi", preferred_provider=unimpl, allow_fallback=False)
+
+    def test_sqlite_persistence_survives_restart(self) -> None:
+        db_file = self.tmp_root / "persist_check.sqlite3"
+        s1 = MemoryStore(db_file)
+        s1.upsert_project("TEST_GAME", "Test Game", "Puzzle", "godot")
+        run = s1.create_run("TEST_GAME", "Persist test run")
+        s1.close()
+
+        s2 = MemoryStore(db_file)
+        try:
+            self.assertIsNotNone(s2.get_project("TEST_GAME"))
+            self.assertIsNotNone(s2.get_run(run["run_id"]))
+        finally:
+            s2.close()
 
     def test_resume_run_duplicate_protection_and_execution_mode(self) -> None:
         orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)
