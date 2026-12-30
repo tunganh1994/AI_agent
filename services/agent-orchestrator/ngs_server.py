@@ -7,6 +7,8 @@ import json
 import os
 import secrets
 import sys
+import threading
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +22,7 @@ _ORCH_DIR = Path(__file__).resolve().parent
 if str(_ORCH_DIR) not in sys.path:
     sys.path.insert(0, str(_ORCH_DIR))
 
-from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
+from memory.ngs_memory import AssetGovernanceError, MemoryStore, new_id  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
 from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
 from services.ngs_config import redact_secrets  # noqa: E402
@@ -213,6 +215,50 @@ def create_handler(state: NGSAppState):
                     self._send_json(200, {"agents": state.orchestrator.list_agents()})
                 elif path == "/api/runs":
                     self._send_json(200, {"runs": state.store.list_runs(project_id=project_id)})
+                elif path.startswith("/api/runs/") and path.count("/") == 3:
+                    rid = path[len("/api/runs/") :].strip("/")
+                    run = state.store.get_run(rid)
+                    if run is None:
+                        self._send_json(404, {"error": f"Workflow run not found: {rid}"})
+                        return
+                    self._send_json(
+                        200,
+                        {
+                            "run": run,
+                            "tasks": state.store.list_tasks(project_id=run["project_id"], run_id=rid),
+                            "executions": state.store.list_executions(project_id=run["project_id"], run_id=rid),
+                            "artifacts": state.store.list_artifacts(project_id=run["project_id"], run_id=rid),
+                        },
+                    )
+                elif path == "/api/events/stream":
+                    after_id = int(qs.get("after_id", ["0"])[0])
+                    max_seconds = min(float(qs.get("max_seconds", ["10"])[0]), 60.0)
+                    deadline = time.monotonic() + max_seconds
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    cursor = after_id
+                    while time.monotonic() < deadline:
+                        new_events = list(reversed(state.store.list_events(project_id=project_id, after_id=cursor, limit=50)))
+                        for ev in new_events:
+                            cursor = max(cursor, int(ev["event_id"]))
+                            frame = f"id: {ev['event_id']}\nevent: {ev['event_type']}\ndata: {json.dumps(ev, default=str)}\n\n"
+                            try:
+                                self.wfile.write(frame.encode("utf-8"))
+                                self.wfile.flush()
+                            except OSError:
+                                return
+                        if max_seconds <= 1.0 and new_events:
+                            break
+                        time.sleep(0.2)
+                    try:
+                        self.wfile.write(b": stream-end\n\n")
+                        self.wfile.flush()
+                    except OSError:
+                        pass
+                    return
                 elif path == "/api/tasks":
                     self._send_json(200, {"tasks": state.store.list_tasks(project_id=project_id, run_id=run_id)})
                 elif path == "/api/executions":
@@ -278,8 +324,41 @@ def create_handler(state: NGSAppState):
                 if path == "/api/runs":
                     pid = str(body.get("project_id", "MONSTERBOUND"))
                     req_text = str(body.get("request_text", "")).strip()
+                    run_async = bool(body.get("async", False))
                     if not req_text:
                         self._send_json(400, {"error": "request_text is required"})
+                        return
+                    if run_async:
+                        if state.store.get_project(pid) is None:
+                            raise KeyError(f"Project not found: {pid}")
+                        normalized = req_text.strip().lower()
+                        expected_rid = new_id("run")
+                        run = state.store.create_run(
+                            project_id=pid,
+                            request_text=req_text,
+                            run_id=expected_rid,
+                            is_duplicate=lambda other: other.strip().lower() == normalized,
+                        )
+                        if run["run_id"] != expected_rid:
+                            raise DuplicateRunError(
+                                f"Duplicate active run '{run['run_id']}' is already RUNNING for project '{pid}'."
+                            )
+                        rid = run["run_id"]
+
+                        def _bg_execute() -> None:
+                            try:
+                                state.orchestrator.resume_run(rid)
+                            except Exception as bg_exc:
+                                state.store.emit_event(
+                                    "run.failed",
+                                    "orchestrator",
+                                    redact_secrets(str(bg_exc)),
+                                    pid,
+                                    rid,
+                                )
+
+                        threading.Thread(target=_bg_execute, name=f"ngs-run-{rid}", daemon=True).start()
+                        self._send_json(202, {"run": run, "async": True, "poll_url": f"/api/runs/{rid}"})
                         return
                     result = state.orchestrator.run_vertical_slice(project_id=pid, request_text=req_text)
                     self._send_json(201, result)

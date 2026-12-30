@@ -113,8 +113,23 @@
       const out = document.getElementById('run-result');
       out.textContent = 'Executing multi-agent workflow (Director -> Architect -> Producer -> Developer -> QA)...';
       try {
-        const res = await api('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({project_id, request_text}) });
-        out.textContent = JSON.stringify({ run_id: res.run.run_id, status: res.run.status, qa_passed: res.qa_passed, tasks: res.tasks.length, artifacts: res.artifacts.length }, null, 2);
+        const res = await api('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({project_id, request_text, async: true}) });
+        if (res.async && res.poll_url) {
+          out.textContent = `Run ${res.run.run_id} queued (${res.run.status}). Polling live status...`;
+          let finalData = res;
+          for (let i = 0; i < 600; i++) {
+            await new Promise(r => setTimeout(r, 1000));
+            const snap = await api(res.poll_url);
+            out.textContent = `Run ${snap.run.run_id} | stage=${snap.run.current_stage} | status=${snap.run.status} | tasks=${snap.tasks.length} | artifacts=${snap.artifacts.length}`;
+            if (snap.run.status === 'COMPLETED' || snap.run.status === 'FAILED') {
+              finalData = snap;
+              break;
+            }
+          }
+          out.textContent = JSON.stringify({ run_id: finalData.run.run_id, status: finalData.run.status, stage: finalData.run.current_stage, tasks: finalData.tasks.length, artifacts: finalData.artifacts.length }, null, 2);
+        } else {
+          out.textContent = JSON.stringify({ run_id: res.run.run_id, status: res.run.status, qa_passed: res.qa_passed, tasks: res.tasks.length, artifacts: res.artifacts.length }, null, 2);
+        }
       } catch (err) {
         out.textContent = 'ERROR: ' + err.message;
       }
