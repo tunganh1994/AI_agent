@@ -17,6 +17,12 @@
 
 With a live provider selected, a failed, empty or cut-off model response fails the run; the orchestrator does not fall back to templates. Tested against a mock server only: no real model has been run yet.
 
+## Local Model Selection & Fallback (`selector.py`)
+
+- **Registry**: `local_model_registry` in `config/models.yaml` (primary: `qwen2.5-coder-1.5b-instruct-q4_k_m`, Apache-2.0; fallback: `qwen2.5-coder-0.5b-instruct-q4_k_m`, Apache-2.0, `468.64 MB`).
+- **Checks**: Detects real GPU VRAM (`nvidia-smi`) & system RAM, enforces verified `source_url`, `license`, and `sha256` checksum, runs optional `startup_probe`, records every attempt and exact reason, never silently switches models, and raises `ModelSelectionError` (HTTP `503` on `GET /api/models/selection`) if all candidates fail.
+- **Benchmark History**: Stored via `ModelSelector.record_benchmark()` in `data/model_benchmarks.json`.
+
 ## Verified Environment Probe (2026-12-30)
 
 - Target profile (optional): `optional_remote_openai_compatible` -> `http://192.168.50.222:8317/v1`

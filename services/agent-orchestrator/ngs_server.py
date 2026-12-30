@@ -25,6 +25,7 @@ if str(_ORCH_DIR) not in sys.path:
 from memory.ngs_memory import AssetGovernanceError, MemoryStore, new_id  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
 from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
+from services.model_gateway_bridge import ModelSelectionError, ModelSelector  # noqa: E402
 from services.ngs_config import redact_secrets  # noqa: E402
 
 STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
@@ -272,6 +273,22 @@ def create_handler(state: NGSAppState):
                     self._send_json(200, {"approvals": state.store.list_approvals(project_id=project_id, status=status)})
                 elif path == "/api/models":
                     self._send_json(200, {"providers": state.orchestrator.gateway.list_providers()})
+                elif path == "/api/models/selection":
+                    selector = ModelSelector()
+                    try:
+                        res = selector.select(verify_checksum=qs.get("verify", ["true"])[0].lower() in ("1", "true", "yes"))
+                        self._send_json(200, {"ok": True, "selection": res.to_dict()})
+                    except ModelSelectionError as exc:
+                        self._send_json(
+                            503,
+                            {
+                                "ok": False,
+                                "error": str(exc),
+                                "code": "MODEL_SELECTION_FAILED",
+                                "hardware": exc.hardware,
+                                "attempts": exc.attempts,
+                            },
+                        )
                 elif path == "/api/tools":
                     self._send_json(200, {"tools": state.orchestrator.tools.list_tools()})
                 elif path == "/api/tool-invocations":
