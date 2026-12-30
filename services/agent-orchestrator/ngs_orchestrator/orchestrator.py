@@ -21,13 +21,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 from memory.ngs_memory import MemoryStore
+from memory.ngs_memory.store import new_id
 from services.model_gateway_bridge import ModelGateway
 from services.ngs_config import REPO_ROOT, get_agents_catalog
 from tools.mcp.ngs_mcp import MCPToolRegistry
 
 
 class DuplicateRunError(RuntimeError):
-    """Raised when an identical workflow request is already RUNNING for the project."""
+    """Raised when a run, or an identical request for the project, is already RUNNING."""
 
 
 class DependencyError(RuntimeError):
@@ -98,14 +99,6 @@ class AgentOrchestrator:
 
     def list_agents(self) -> list[dict[str, Any]]:
         return self.agents_catalog
-
-    def _assert_no_duplicate_active_run(self, project_id: str, request_text: str) -> None:
-        normalized = request_text.strip().lower()
-        for existing in self.store.list_runs(project_id=project_id, limit=50):
-            if existing["status"] == "RUNNING" and existing["request_text"].strip().lower() == normalized:
-                raise DuplicateRunError(
-                    f"Duplicate active run '{existing['run_id']}' is already RUNNING for project '{project_id}'."
-                )
 
     def _assert_dependencies_completed(self, task_id: str) -> None:
         task = self.store.get_task(task_id)
@@ -665,14 +658,31 @@ class AgentOrchestrator:
 
     def run_vertical_slice(self, project_id: str, request_text: str) -> dict[str, Any]:
         """Start a new vertical slice workflow with duplicate active run protection."""
-        self._assert_no_duplicate_active_run(project_id, request_text)
-        run = self.store.create_run(project_id=project_id, request_text=request_text)
-        return self._execute_from_checkpoint(run)
+        if self.store.get_project(project_id) is None:
+            raise KeyError(f"Project not found: {project_id}")
+        run_id = new_id("run")
+        wanted = _normalize_request(request_text)
+        # Lock before the run is visible, so nobody can resume it between creation and execution.
+        with self.store.exclusive_run(run_id):
+            run = self.store.create_run(
+                project_id, request_text, run_id, is_duplicate=lambda other: _normalize_request(other) == wanted
+            )
+            if run["run_id"] != run_id:
+                raise DuplicateRunError(
+                    f"Duplicate active run '{run['run_id']}' is already RUNNING for project '{project_id}'."
+                )
+            return self._execute_from_checkpoint(run)
 
     def resume_run(self, run_id: str) -> dict[str, Any]:
         """Resume a persisted workflow run from its last saved SQLite checkpoint."""
-        run = self.store.get_run(run_id)
-        if run is None:
+        if self.store.get_run(run_id) is None:
             raise KeyError(f"Workflow run not found: {run_id}")
-        self.store.emit_event("run.resumed", "orchestrator", f"Resuming run {run_id} from stage {run['current_stage']}", run["project_id"], run_id)
-        return self._execute_from_checkpoint(run)
+        with self.store.exclusive_run(run_id) as acquired:
+            if not acquired:
+                raise DuplicateRunError(f"Run '{run_id}' is already being executed.")
+            run = self.store.get_run(run_id)  # read again: it may have advanced before we got the lock
+            assert run is not None
+            self.store.emit_event(
+                "run.resumed", "orchestrator", f"Resuming run {run_id} from stage {run['current_stage']}", run["project_id"], run_id
+            )
+            return self._execute_from_checkpoint(run)

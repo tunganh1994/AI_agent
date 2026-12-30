@@ -3,12 +3,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 VALID_TASK_STATES = {
     "CREATED",
@@ -399,18 +406,66 @@ class MemoryStore:
         return [self._row_to_dict(r) for r in rows if r is not None]
 
     # ── Workflow Runs & Checkpoints ─────────────────────────────────────
-    def create_run(self, project_id: str, request_text: str, run_id: str | None = None) -> dict[str, Any]:
+    @contextmanager
+    def exclusive_run(self, run_id: str) -> Iterator[bool]:
+        """Hold a run for execution; yields False if any thread or process already holds it.
+
+        An OS file lock rather than a database flag, so a crashed process never leaves a run stuck.
+        """
+        lock_dir = self.db_path.parent / "run_locks"
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        with (lock_dir / f"{run_id}.lock").open("a+b") as handle:
+            handle.seek(0)
+            try:
+                if os.name == "nt":
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                if os.name == "nt":
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_UN)
+
+    def create_run(
+        self,
+        project_id: str,
+        request_text: str,
+        run_id: str | None = None,
+        is_duplicate: Callable[[str], bool] | None = None,
+    ) -> dict[str, Any]:
+        """Create a RUNNING run. If `is_duplicate` matches another RUNNING run's request, return that run instead."""
         rid = run_id or new_id("run")
         now = utc_now()
         with self._lock:
-            self._conn.execute(
-                """
-                INSERT INTO workflow_runs (run_id, project_id, request_text, status, current_stage, checkpoint_json, started_at)
-                VALUES (?, ?, ?, 'RUNNING', 'DIRECTOR', '{}', ?)
-                """,
-                (rid, project_id, request_text, now),
-            )
-            self._conn.commit()
+            # Take the write lock before checking, so two processes cannot both see "no duplicate".
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                if is_duplicate is not None:
+                    active = self._conn.execute(
+                        "SELECT * FROM workflow_runs WHERE project_id = ? AND status = 'RUNNING'", (project_id,)
+                    ).fetchall()
+                    for row in active:
+                        if is_duplicate(row["request_text"]):
+                            self._conn.rollback()
+                            return self._row_to_dict(row)  # type: ignore[return-value]
+                self._conn.execute(
+                    """
+                    INSERT INTO workflow_runs (run_id, project_id, request_text, status, current_stage, checkpoint_json, started_at)
+                    VALUES (?, ?, ?, 'RUNNING', 'DIRECTOR', '{}', ?)
+                    """,
+                    (rid, project_id, request_text, now),
+                )
+                self._conn.commit()
+            except BaseException:
+                self._conn.rollback()
+                raise
         self.emit_event("run.created", "orchestrator", f"Workflow run started: {request_text[:80]}", project_id, rid)
         return self.get_run(rid)  # type: ignore[return-value]
 
@@ -430,7 +485,8 @@ class MemoryStore:
             new_status = status if status is not None else current["status"]
             new_stage = current_stage if current_stage is not None else current["current_stage"]
             new_ckpt = json.dumps(checkpoint) if checkpoint is not None else current["checkpoint_json"]
-            new_error = error if error is not None else current["error"]
+            # A run that ends up COMPLETED must not keep the error of an earlier failed attempt.
+            new_error = error if error is not None else (None if new_status == "COMPLETED" else current["error"])
             completed_at = utc_now() if completed else current["completed_at"]
             self._conn.execute(
                 """
@@ -540,7 +596,7 @@ class MemoryStore:
                     status if status is not None else current["status"],
                     retry_count if retry_count is not None else current["retry_count"],
                     output_artifact_id if output_artifact_id is not None else current["output_artifact_id"],
-                    error if error is not None else current["error"],
+                    error if error is not None else (None if status == "COMPLETED" else current["error"]),
                     json.dumps(input_artifacts) if input_artifacts is not None else current["input_artifacts_json"],
                     now,
                     task_id,
