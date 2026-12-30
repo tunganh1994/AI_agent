@@ -25,6 +25,12 @@ from services.ngs_config import load_dotenv_file, redact_secrets  # noqa: E402
 STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
 
 
+def _allowed_hostnames() -> set[str]:
+    """Hostnames this server answers to. Set NGS_ALLOWED_HOSTS (comma-separated) to add more."""
+    extra = os.environ.get("NGS_ALLOWED_HOSTS", "")
+    return {"localhost", "127.0.0.1", "::1", *(h.strip().lower() for h in extra.split(",") if h.strip())}
+
+
 class NGSAppState:
     def __init__(self, db_path: str | Path | None = None, repo_root: Path | None = None) -> None:
         load_dotenv_file()
@@ -49,6 +55,27 @@ def create_handler(state: NGSAppState):
             self.end_headers()
             self.wfile.write(raw)
 
+        def _reject_foreign_request(self) -> bool:
+            """Block other websites from using the user's browser to reach this unauthenticated API.
+
+            The Host check stops DNS rebinding; the Origin check stops cross-site POSTs. Tools such as
+            curl or Invoke-RestMethod send no Origin and are unaffected.
+            """
+            host = self.headers.get("Host", "")
+            try:
+                hostname = urlparse(f"//{host}").hostname
+            except ValueError:
+                hostname = None
+            origin = self.headers.get("Origin")
+            if hostname not in _allowed_hostnames():
+                error = "Host not allowed (see NGS_ALLOWED_HOSTS)."
+            elif origin is not None and origin.lower() != f"http://{host}".lower():
+                error = "Cross-origin requests are not allowed."
+            else:
+                return False
+            self._send_json(403, {"error": error, "code": "FOREIGN_REQUEST"})
+            return True
+
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
@@ -57,6 +84,8 @@ def create_handler(state: NGSAppState):
             return json.loads(body) if body.strip() else {}
 
         def do_GET(self) -> None:  # noqa: N802
+            if self._reject_foreign_request():
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             qs = parse_qs(parsed.query)
@@ -72,6 +101,7 @@ def create_handler(state: NGSAppState):
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(html)))
+                    self.send_header("X-Frame-Options", "DENY")  # no clickjacking of the Approve button
                     self.end_headers()
                     self.wfile.write(html)
                     return
@@ -138,6 +168,8 @@ def create_handler(state: NGSAppState):
                 self._send_json(500, {"error": redact_secrets(str(exc)), "trace": redact_secrets(traceback.format_exc())})
 
         def do_POST(self) -> None:  # noqa: N802
+            if self._reject_foreign_request():
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             try:

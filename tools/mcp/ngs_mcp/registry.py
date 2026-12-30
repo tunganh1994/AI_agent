@@ -1,6 +1,7 @@
 """MCP Tool Registry with permission matrix, path whitelisting, and audit logging."""
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,10 @@ if str(_ASSET_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_ASSET_TOOLS_DIR))
 
 from ngs_graphics import ReferenceManager, detect_duplicates, inspect_image, validate_asset_naming  # noqa: E402
+
+
+# A key-shaped token, not words such as "risk-reward" or "task-based".
+_SK_KEY_RE = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9._\-]{8,}")
 
 
 class ToolPermissionError(PermissionError):
@@ -350,6 +355,9 @@ class MCPToolRegistry:
 
     def _tool_fs_write(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         target = resolve_safe_path(args["path"], root=ctx["repo_root"], require_write_whitelist=True)
+        for asset in self.store.list_assets():
+            if asset["status"] == "APPROVED" and (ctx["repo_root"] / asset["file_path"]).resolve() == target:
+                raise AssetGovernanceError(f"File belongs to APPROVED asset '{asset['asset_id']}' and cannot be overwritten.")
         content = str(args.get("content", ""))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
@@ -465,7 +473,7 @@ class MCPToolRegistry:
         checks = [
             {"name": "non_empty", "passed": len(content.strip()) > 0},
             {"name": "min_length", "passed": len(content.strip()) >= min_len},
-            {"name": "no_unredacted_sk_key", "passed": "sk-" not in content},
+            {"name": "no_unredacted_sk_key", "passed": not _SK_KEY_RE.search(content)},
         ]
         return {"passed": all(c["passed"] for c in checks), "checks": checks}
 

@@ -3,10 +3,10 @@
 workspace:
   allowed_write_roots:
     - "game-workspace"
-    - "data"
     - "docs/generated"
   readonly_roots:
     - "config"
+    - "data"  # NGS's own SQLite database; agents reach it only through the memory/asset tools
     - ".git"
   blocked_patterns:
     - "**/.env"
@@ -40,6 +40,7 @@ asset_governance:
     - DEPRECATED
 
 approval_required_actions:
+  - approve_asset
   - delete_approved_asset
   - overwrite_approved_asset
   - merge_protected_branch

@@ -35,6 +35,13 @@ class ModelGatewayError(RuntimeError):
     """Raised when a model call fails and no fallback is permitted."""
 
 
+HTTP_CHAT_PROVIDER_TYPES = ("openai_compatible", "openai", "local_openai_compatible")
+
+
+def live_llm_enabled() -> bool:
+    return os.environ.get("NGS_ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes")
+
+
 class ModelGateway:
     """Routes model requests according to externalized config and capability tiers."""
 
@@ -155,7 +162,7 @@ class ModelGateway:
 
         Never routes chat/reasoning requests to image-generation-only models.
         """
-        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER", self.default_provider)
+        provider_id = preferred_provider or os.environ.get("NGS_PRIMARY_PROVIDER") or self.default_provider
         spec = self.providers.get(provider_id, {})
         models = spec.get("models", {})
 
@@ -177,7 +184,16 @@ class ModelGateway:
             if required_capability in caps:
                 return provider_id, model_name
 
-        return self.fallback_provider, "ngs-structured-planner-v1"
+        if provider_id == self.fallback_provider:
+            return self.fallback_provider, "ngs-structured-planner-v1"
+        raise ModelGatewayError(
+            f"Provider '{provider_id}' has no configured model with capability '{required_capability}'."
+        )
+
+    def uses_live_provider(self) -> bool:
+        """True when live calls are enabled and the primary provider is a real model, not the template planner."""
+        provider_id = os.environ.get("NGS_PRIMARY_PROVIDER") or self.default_provider
+        return live_llm_enabled() and provider_id != self.fallback_provider
 
     def estimate_cost(self, provider_id: str, model: str, prompt_tokens: int, completion_tokens: int) -> float:
         spec = self.providers.get(provider_id, {})
@@ -205,22 +221,27 @@ class ModelGateway:
         deterministic_output: str | None = None,
     ) -> ModelResponse:
         """Invoke a configured model or explicitly fall back to deterministic local execution."""
-        live_enabled = os.environ.get("NGS_ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes")
-        selected_provider, selected_model = self.select_model(
-            required_capability=required_capability,
-            preferred_provider=preferred_provider,
-            preferred_model=preferred_model,
-            tier=tier,
-        )
-        provider_id = selected_provider
+        live_enabled = live_llm_enabled()
+        last_error: str | None = None
+        try:
+            provider_id, selected_model = self.select_model(
+                required_capability=required_capability,
+                preferred_provider=preferred_provider,
+                preferred_model=preferred_model,
+                tier=tier,
+            )
+        except ModelGatewayError as exc:
+            if not allow_fallback:
+                raise
+            last_error = str(exc)
+            provider_id, selected_model = self.fallback_provider, "ngs-structured-planner-v1"
         spec = self.providers.get(provider_id)
 
-        last_error: str | None = None
         adapter_status = spec.get("adapter_status", "") if spec else ""
 
         if adapter_status in ("config_only_not_implemented", "planned_not_implemented"):
             last_error = f"Provider '{provider_id}' adapter is '{adapter_status}' and cannot be invoked yet."
-        elif live_enabled and spec and spec.get("type") in ("openai_compatible", "openai"):
+        elif live_enabled and spec and spec.get("type") in HTTP_CHAT_PROVIDER_TYPES:
             api_key_env = spec.get("api_key_env", "")
             api_key = os.environ.get(api_key_env, "") if api_key_env else ""
             if api_key_env and not api_key:
@@ -231,17 +252,20 @@ class ModelGateway:
                 base_url = (os.environ.get(base_url_env) if base_url_env else None) or spec.get("default_base_url", "")
                 timeout = int(spec.get("timeout_seconds", 30))
                 max_retries = int(spec.get("max_retries", 1))
-                payload = json.dumps(
-                    {
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt or f"You are the {agent_id} agent in NEXUS GAME STUDIO."},
-                            {"role": "user", "content": prompt},
-                        ],
-                        "temperature": 0.2,
-                    }
-                ).encode("utf-8")
-                headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+                request_body: dict[str, Any] = {
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt or f"You are the {agent_id} agent in NEXUS GAME STUDIO."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "temperature": 0.2,
+                }
+                if spec.get("max_output_tokens"):
+                    request_body["max_tokens"] = int(spec["max_output_tokens"])
+                payload = json.dumps(request_body).encode("utf-8")
+                headers = {"Content-Type": "application/json"}
+                if api_key:
+                    headers["Authorization"] = f"Bearer {api_key}"
                 url = base_url.rstrip("/") + "/chat/completions"
 
                 for attempt in range(max_retries + 1):
@@ -251,7 +275,14 @@ class ModelGateway:
                         with urllib.request.urlopen(req, timeout=timeout) as resp:
                             raw = json.loads(resp.read().decode("utf-8"))
                         latency_ms = int((time.monotonic() - start) * 1000)
-                        content = raw["choices"][0]["message"]["content"]
+                        choice = raw["choices"][0]
+                        content = choice["message"].get("content") or ""
+                        if choice.get("finish_reason") == "length":
+                            raise ModelGatewayError(
+                                f"Model '{model}' output was cut off by the token limit; raise max_output_tokens or the server context size."
+                            )
+                        if not content.strip():
+                            raise ModelGatewayError(f"Model '{model}' returned empty content.")
                         usage = raw.get("usage", {})
                         p_tok = int(usage.get("prompt_tokens", self._estimate_tokens(prompt + system_prompt)))
                         c_tok = int(usage.get("completion_tokens", self._estimate_tokens(content)))

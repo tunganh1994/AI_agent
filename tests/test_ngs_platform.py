@@ -28,7 +28,7 @@ class TestNGSPlatform(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp_root = Path(self._tmp.name)
         (self.tmp_root / "game-workspace" / "MONSTERBOUND").mkdir(parents=True, exist_ok=True)
-        self.store = MemoryStore(self.tmp_root / "ngs_test.sqlite3")
+        self.store = MemoryStore(self.tmp_root / "ngs_test.sqlite3", asset_root=self.tmp_root)
         self.store.upsert_project("MONSTERBOUND", "MONSTERBOUND", "Action RPG", "godot")
 
     def tearDown(self) -> None:
@@ -48,7 +48,16 @@ class TestNGSPlatform(unittest.TestCase):
         )
         self.assertEqual(asset["version"], 1)
 
-        approved = self.store.transition_asset_status("AST-CHAR-001", "APPROVED", actor="human", qa_status="PASS")
+        hero = self.tmp_root / "game-workspace/MONSTERBOUND/assets/hero.png"
+        hero.parent.mkdir(parents=True)
+        hero.write_bytes(b"hero")
+        promote = self.store.create_approval(
+            "MONSTERBOUND", "approve_asset", "concept_artist", "Approve hero", "Final art", asset_id="AST-CHAR-001"
+        )
+        self.store.decide_approval(promote["approval_id"], "APPROVED")
+        approved = self.store.transition_asset_status(
+            "AST-CHAR-001", "APPROVED", actor="human", qa_status="PASS", approval_id=promote["approval_id"]
+        )
         self.assertEqual(approved["status"], "APPROVED")
 
         # Overwrite attempt must fail
@@ -187,9 +196,17 @@ class TestNGSPlatform(unittest.TestCase):
                 method="POST",
             )
             urllib.request.urlopen(a_req, timeout=5).close()
+            icon = self.tmp_root / "game-workspace/MONSTERBOUND/assets/icon.png"
+            icon.parent.mkdir(parents=True)
+            icon.write_bytes(b"icon")
+            store = server.ngs_state.store  # type: ignore[attr-defined]
+            appr = store.create_approval("MONSTERBOUND", "approve_asset", "user", "Approve icon", "", asset_id="AST-HTTP-1")
+            store.decide_approval(appr["approval_id"], "APPROVED")
             s_req = urllib.request.Request(
                 f"{base}/api/assets/AST-HTTP-1/status",
-                data=json.dumps({"status": "APPROVED", "actor": "human"}).encode("utf-8"),
+                data=json.dumps(
+                    {"status": "APPROVED", "actor": "human", "qa_status": "PASS", "approval_id": appr["approval_id"]}
+                ).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
@@ -233,7 +250,7 @@ class TestNGSPlatform(unittest.TestCase):
         self.assertTrue(providers["optional_remote_openai_compatible"]["optional"])
         self.assertEqual(providers["anthropic"]["adapter_status"], "config_only_not_implemented")
         self.assertEqual(providers["gemini"]["adapter_status"], "config_only_not_implemented")
-        self.assertEqual(providers["local_inference"]["adapter_status"], "planned_not_implemented")
+        self.assertEqual(providers["local_inference"]["adapter_status"], "implemented_adapter")
 
         for unimpl in ("anthropic", "gemini", "local_inference"):
             with self.assertRaises(ModelGatewayError):

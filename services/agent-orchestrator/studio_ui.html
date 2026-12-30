@@ -154,8 +154,8 @@
           ${d.assets.map(a => `<tr><td>${esc(a.asset_id)}</td><td>${esc(a.name)}</td><td>${esc(a.category)}</td><td>v${a.version}</td><td>${badge(a.status)}</td><td>${esc(a.qa_status)}</td><td>${esc(a.file_path)}</td></tr>`).join('') || '<tr><td colspan="7" class="label">No registered assets yet.</td></tr>'}</table></div>`;
         } else if (activeTab === 'approvals') {
           const d = await api('/api/approvals');
-          c.innerHTML = `<div class="card"><table><tr><th>Approval</th><th>Action</th><th>Agent</th><th>Status</th><th>Decision</th></tr>
-          ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No approvals queued.</td></tr>'}</table></div>`;
+          c.innerHTML = `<div class="card"><table><tr><th>Approval</th><th>Asset</th><th>Action</th><th>Agent</th><th>Status</th><th>Decision</th></tr>
+          ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.asset_id || '-')}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="6" class="label">No approvals queued.</td></tr>'}</table></div>`;
         } else if (activeTab === 'models') {
           const d = await api('/api/models');
           c.innerHTML = `<div class="card"><table><tr><th>Provider</th><th>Adapter Status</th><th>Optional</th><th>Base URL</th><th>Key Env</th><th>Configured</th><th>Action</th><th>Status</th></tr>

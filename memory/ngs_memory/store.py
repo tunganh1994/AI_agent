@@ -60,8 +60,10 @@ class AssetGovernanceError(PermissionError):
 class MemoryStore:
     """Thread-safe SQLite store backing Project, Agent, Task, and Asset memory."""
 
-    def __init__(self, db_path: str | Path) -> None:
+    def __init__(self, db_path: str | Path, asset_root: Path | None = None) -> None:
         self.db_path = Path(db_path)
+        # Base for relative asset file paths; the orchestrator points this at its own workspace root.
+        self.asset_root = asset_root or Path(__file__).resolve().parents[2]
         if str(self.db_path) != ":memory:":
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -207,6 +209,7 @@ class MemoryStore:
                     run_id TEXT,
                     task_id TEXT,
                     asset_id TEXT,
+                    asset_sha256 TEXT NOT NULL DEFAULT '',
                     action_type TEXT NOT NULL,
                     requested_by_agent TEXT NOT NULL,
                     title TEXT NOT NULL,
@@ -286,6 +289,9 @@ class MemoryStore:
             ):
                 if col_name not in existing_cols:
                     self._conn.execute(f"ALTER TABLE executions ADD COLUMN {col_name} {col_ddl}")
+            approval_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(approvals)").fetchall()}
+            if "asset_sha256" not in approval_cols:
+                self._conn.execute("ALTER TABLE approvals ADD COLUMN asset_sha256 TEXT NOT NULL DEFAULT ''")
             self._conn.commit()
 
     def _row_to_dict(self, row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -721,6 +727,42 @@ class MemoryStore:
         return [self._row_to_dict(r) for r in rows if r is not None]
 
     # ── Assets & Strict Governance ──────────────────────────────────────
+    def _asset_file_sha256(self, file_path: str) -> str:
+        """Hash the asset's real file; empty when it does not exist."""
+        path = self.asset_root / file_path
+        return sha256_file(path) if path.is_file() else ""
+
+    def _require_approval(self, asset_id: str, action_type: str, approval_id: str | None) -> None:
+        """Accept only an unused human approval for this action on this asset's current version. Caller holds the lock."""
+
+        def refuse(reason: str) -> AssetGovernanceError:
+            return AssetGovernanceError(f"Refusing '{action_type}' on asset '{asset_id}': {reason}")
+
+        if not approval_id:
+            raise refuse("a human approval record is required.")
+        approval = self._conn.execute("SELECT * FROM approvals WHERE approval_id = ?", (approval_id,)).fetchone()
+        if approval is None or approval["status"] != "APPROVED":
+            raise refuse(f"approval '{approval_id}' is not APPROVED.")
+        if approval["asset_id"] != asset_id or approval["action_type"] != action_type:
+            raise refuse(
+                f"approval '{approval_id}' was granted for '{approval['action_type']}' on asset '{approval['asset_id']}'."
+            )
+        if self._conn.execute("SELECT 1 FROM asset_history WHERE approval_id = ?", (approval_id,)).fetchone():
+            raise refuse(f"approval '{approval_id}' has already been used.")
+        registered = self._conn.execute(
+            "SELECT MAX(created_at) AS at FROM asset_history WHERE asset_id = ? AND action IN ('REGISTER', 'VERSION_UPDATE')",
+            (asset_id,),
+        ).fetchone()
+        if registered["at"] and approval["created_at"] < registered["at"]:
+            raise refuse(f"approval '{approval_id}' was requested for an older version.")
+        if action_type == "approve_asset":
+            asset = self._conn.execute("SELECT file_path FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
+            current_sha = self._asset_file_sha256(asset["file_path"])
+            if not current_sha:
+                raise refuse(f"file '{asset['file_path']}' does not exist.")
+            if current_sha != approval["asset_sha256"]:
+                raise refuse("the file changed after approval was requested.")
+
     def register_asset(
         self,
         project_id: str,
@@ -740,6 +782,10 @@ class MemoryStore:
     ) -> dict[str, Any]:
         if status not in VALID_ASSET_STATES:
             raise ValueError(f"Invalid asset state: {status}")
+        if status == "APPROVED":
+            raise AssetGovernanceError(
+                f"Asset '{asset_id}' cannot be registered as APPROVED; it must pass QA and receive human approval first."
+            )
         now = utc_now()
         with self._lock:
             existing = self._conn.execute("SELECT * FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
@@ -834,28 +880,28 @@ class MemoryStore:
             if existing is None:
                 raise KeyError(f"Asset not found: {asset_id}")
             prev = existing["status"]
-            if prev == "APPROVED" and new_status != "APPROVED":
-                if not approval_id:
+            sha256 = existing["sha256"]
+            if new_status == "APPROVED":
+                effective_qa = qa_status if qa_status is not None else existing["qa_status"]
+                if effective_qa != "PASS":
                     raise AssetGovernanceError(
-                        f"Cannot change APPROVED asset '{asset_id}' to '{new_status}' without an approved human approval record."
+                        f"Asset '{asset_id}' cannot be APPROVED while qa_status is '{effective_qa}'; PASS is required."
                     )
-                approval = self._conn.execute(
-                    "SELECT status FROM approvals WHERE approval_id = ?", (approval_id,)
-                ).fetchone()
-                if approval is None or approval["status"] != "APPROVED":
-                    raise AssetGovernanceError(
-                        f"Approval '{approval_id}' is not APPROVED; refusing modification of asset '{asset_id}'."
-                    )
+                self._require_approval(asset_id, "approve_asset", approval_id)
+                sha256 = self._asset_file_sha256(existing["file_path"])  # record what was approved, not what was claimed
+            elif prev == "APPROVED":
+                # Leaving APPROVED is what unlocks overwriting, so it needs the overwrite approval.
+                self._require_approval(asset_id, "overwrite_approved_asset", approval_id)
             self._conn.execute(
-                "UPDATE assets SET status=?, qa_status=?, updated_at=? WHERE asset_id=?",
-                (new_status, qa_status if qa_status is not None else existing["qa_status"], now, asset_id),
+                "UPDATE assets SET status=?, qa_status=?, sha256=?, updated_at=? WHERE asset_id=?",
+                (new_status, qa_status if qa_status is not None else existing["qa_status"], sha256, now, asset_id),
             )
             self._conn.execute(
                 """
                 INSERT INTO asset_history (history_id, asset_id, version, action, actor, previous_status, new_status, sha256, approval_id, note, created_at)
                 VALUES (?, ?, ?, 'STATUS_CHANGE', ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (new_id("ah"), asset_id, existing["version"], actor, prev, new_status, existing["sha256"], approval_id, note, now),
+                (new_id("ah"), asset_id, existing["version"], actor, prev, new_status, sha256, approval_id, note, now),
             )
             self._conn.commit()
         return self.get_asset(asset_id)  # type: ignore[return-value]
@@ -866,17 +912,7 @@ class MemoryStore:
             if existing is None:
                 raise KeyError(f"Asset not found: {asset_id}")
             if existing["status"] == "APPROVED":
-                if not approval_id:
-                    raise AssetGovernanceError(
-                        f"Cannot delete APPROVED asset '{asset_id}' without explicit human approval."
-                    )
-                approval = self._conn.execute(
-                    "SELECT status FROM approvals WHERE approval_id = ?", (approval_id,)
-                ).fetchone()
-                if approval is None or approval["status"] != "APPROVED":
-                    raise AssetGovernanceError(
-                        f"Approval '{approval_id}' is not APPROVED; refusing deletion of asset '{asset_id}'."
-                    )
+                self._require_approval(asset_id, "delete_approved_asset", approval_id)
             self._conn.execute(
                 """
                 INSERT INTO asset_history (history_id, asset_id, version, action, actor, previous_status, new_status, sha256, approval_id, note, created_at)
@@ -919,14 +955,16 @@ class MemoryStore:
         aid = new_id("appr")
         now = utc_now()
         with self._lock:
+            asset = self._conn.execute("SELECT file_path FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
+            asset_sha256 = self._asset_file_sha256(asset["file_path"]) if asset else ""
             self._conn.execute(
                 """
                 INSERT INTO approvals (
-                    approval_id, project_id, run_id, task_id, asset_id, action_type,
+                    approval_id, project_id, run_id, task_id, asset_id, asset_sha256, action_type,
                     requested_by_agent, title, description, diff_preview, status, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
                 """,
-                (aid, project_id, run_id, task_id, asset_id, action_type, requested_by_agent, title, description, diff_preview, now),
+                (aid, project_id, run_id, task_id, asset_id, asset_sha256, action_type, requested_by_agent, title, description, diff_preview, now),
             )
             self._conn.commit()
         self.emit_event("approval.requested", requested_by_agent, f"Approval requested: {title}", project_id, run_id, {"approval_id": aid})

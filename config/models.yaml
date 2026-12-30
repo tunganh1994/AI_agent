@@ -29,14 +29,21 @@ providers:
 
   local_inference:
     type: local_openai_compatible
-    adapter_status: planned_not_implemented
+    adapter_status: implemented_adapter
     base_url_env: NGS_LOCAL_INFERENCE_URL
-    default_base_url: ""
+    default_base_url: "http://127.0.0.1:8080/v1"  # llama-server default port
     api_key_env: ""
-    timeout_seconds: 60
-    max_retries: 1
+    timeout_seconds: 300
+    max_retries: 0  # the orchestrator already retries each agent step
+    max_output_tokens: 1024
     verified_status: "benchmark_pending"
-    models: {}
+    models:
+      # llama-server answers with whichever GGUF it was started with, whatever name is sent.
+      local-default:
+        capabilities: [chat, reasoning, coding, fast]
+        tier: balanced
+        input_cost_per_1k: 0.0
+        output_cost_per_1k: 0.0
 
   optional_remote_openai_compatible:
     type: openai_compatible
