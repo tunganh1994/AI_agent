@@ -779,7 +779,7 @@ class MemoryStore:
             params.append(run_id)
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._lock:
-            rows = self._conn.execute(f"SELECT * FROM artifacts{where} ORDER BY created_at DESC", params).fetchall()
+            rows = self._conn.execute(f"SELECT * FROM artifacts{where} ORDER BY created_at DESC, rowid DESC", params).fetchall()
         return [self._row_to_dict(r) for r in rows if r is not None]
 
     # ── Assets & Strict Governance ──────────────────────────────────────

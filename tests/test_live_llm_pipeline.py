@@ -33,9 +33,10 @@ REPLIES = {
 
 class TestLiveLLMPipeline(unittest.TestCase):
     def setUp(self) -> None:
-        self.replies = dict(REPLIES)
+        self.replies: dict[str, str | list[str]] = dict(REPLIES)
         self.finish_reason = "stop"
         self.requests: dict[str, dict] = {}
+        self.request_log: list[str] = []
         self.auth_headers: list[str | None] = []
         test = self
 
@@ -47,9 +48,13 @@ class TestLiveLLMPipeline(unittest.TestCase):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 role = body["messages"][0]["content"].split("Role: ")[1].split(" Agent.")[0]
                 test.requests[role] = body
+                test.request_log.append(role)
+                reply = test.replies[role]
+                if isinstance(reply, list):
+                    reply = reply.pop(0) if len(reply) > 1 else reply[0]
                 test.auth_headers.append(self.headers.get("Authorization"))
                 raw = json.dumps(
-                    {"choices": [{"message": {"content": test.replies[role]}, "finish_reason": test.finish_reason}]}
+                    {"choices": [{"message": {"content": reply}, "finish_reason": test.finish_reason}]}
                 ).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(raw)))
@@ -122,12 +127,52 @@ class TestLiveLLMPipeline(unittest.TestCase):
         self.assertEqual(self._run()["qa_status"], "FAIL")
 
     def test_qa_detects_deliverable_changed_after_handover(self) -> None:
-        self.replies["QA Engineer"] = "VERDICT: FAIL"
-        run_id = self._run()["run"]["run_id"]
+        self.replies["QA Engineer"] = ""  # QA crashes, leaving the developer stage completed
+        with self.assertRaises(RuntimeError):
+            self._run()
+        run_id = self.store.list_runs()[0]["run_id"]
         self.replies["QA Engineer"] = "VERDICT: PASS"
         spec = self.root / f"game-workspace/MONSTERBOUND/src/{SLUG}_spec.md"
         spec.write_text("Another run replaced this file with unrelated content, long enough.", encoding="utf-8")
+        self.orch.MAX_QA_REWORK = 0
         self.assertEqual(self.orch.resume_run(run_id)["qa_status"], "FAIL")
+
+    def _count(self, role: str) -> int:
+        return self.request_log.count(role)
+
+    def test_developer_revises_after_qa_rejection(self) -> None:
+        self.replies["Gameplay Developer"] = ["FIRST_VERSION without any recovery rules at all.", "SECOND_VERSION with the recovery rules added."]
+        self.replies["QA Engineer"] = ["Recovery rules missing.\nVERDICT: FAIL", "VERDICT: PASS"]
+        result = self._run()
+        self.assertEqual((result["run"]["status"], result["qa_status"]), ("COMPLETED", "PASS"))
+        self.assertIsNone(result["run"]["error"])
+        self.assertIn("SECOND_VERSION", self._file(f"src/{SLUG}_spec.md"))
+        self.assertIn("FIRST_VERSION", self._prompt("Gameplay Developer"))
+        self.assertIn("Recovery rules missing.", self._prompt("Gameplay Developer"))
+        self.assertIn("SECOND_VERSION", self._prompt("QA Engineer"))
+        self.assertNotIn("FIRST_VERSION", self._prompt("QA Engineer"))
+        self.assertEqual((self._count("Architect"), self._count("Gameplay Developer")), (1, 2))
+        self.assertEqual({t["status"] for t in result["tasks"]}, {"COMPLETED"})
+        self.assertEqual(len(result["tasks"]), 5)
+
+    def test_rework_is_bounded_and_resume_revises_again(self) -> None:
+        self.replies["QA Engineer"] = "Still wrong.\nVERDICT: FAIL"
+        run = self._run()["run"]
+        self.assertEqual(run["status"], "FAILED")
+        self.assertEqual(self._count("Gameplay Developer"), 3)
+        self.replies["QA Engineer"] = "VERDICT: PASS"
+        self.assertEqual(self.orch.resume_run(run["run_id"])["run"]["status"], "COMPLETED")
+        self.assertEqual(self._count("Gameplay Developer"), 4)
+
+    def test_crash_during_rework_keeps_the_revision(self) -> None:
+        self.replies["Gameplay Developer"] = ["FIRST_VERSION without any recovery rules at all.", "SECOND_VERSION with the recovery rules added."]
+        self.replies["QA Engineer"] = ["VERDICT: FAIL", "", "", "VERDICT: PASS"]
+        with self.assertRaises(RuntimeError):
+            self._run()
+        run_id = self.store.list_runs()[0]["run_id"]
+        self.assertEqual(self.orch.resume_run(run_id)["run"]["status"], "COMPLETED")
+        self.assertEqual(self._count("Gameplay Developer"), 2)
+        self.assertIn("SECOND_VERSION", self._file(f"src/{SLUG}_spec.md"))
 
     def test_unusable_model_response_fails_run_instead_of_using_template(self) -> None:
         for content, finish, message in (("", "stop", "empty content"), ("half a plan", "length", "cut off")):

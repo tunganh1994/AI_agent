@@ -67,6 +67,7 @@ OutputHandler = Callable[[str, bool], tuple[str, list[tuple[str, dict[str, Any]]
 class AgentOrchestrator:
     """Runs structured, resumable multi-agent game development workflows."""
 
+    MAX_QA_REWORK = 2  # times the developer may revise after a QA rejection before the run fails
     STAGES = ("DIRECTOR", "ARCHITECT", "PRODUCER", "DEVELOPER", "QA")
 
     def __init__(
@@ -263,6 +264,14 @@ class AgentOrchestrator:
         raise DependencyError(f"No artifact found for upstream task '{task_id}'.")
 
     def _execute_from_checkpoint(self, run: dict[str, Any]) -> dict[str, Any]:
+        while True:
+            result = self._execute_pass(run)
+            if result is not None:
+                return result
+            run = self.store.get_run(run["run_id"])  # type: ignore[assignment]
+
+    def _execute_pass(self, run: dict[str, Any]) -> dict[str, Any] | None:
+        """Run the remaining stages once. Returns None when QA sent the deliverable back to the developer."""
         run_id = run["run_id"]
         project_id = run["project_id"]
         request_text = run["request_text"]
@@ -497,6 +506,17 @@ class AgentOrchestrator:
                 )
                 arch_text = self._stage_output(run_id, project_id, task_ids["architect"])
                 plan_text = self._stage_output(run_id, project_id, task_ids["producer"])
+                context = f"## Architecture plan\n{_clip(arch_text, 5000)}\n\n"
+                feedback = checkpoint.get("qa_feedback")
+                if feedback:
+                    previous = self._stage_output(run_id, project_id, t_dev["task_id"])
+                    context += (
+                        f"## Your previous version, rejected by QA\n{_clip(previous, 5000)}\n\n"
+                        f"## QA report\n{_clip(feedback, 2500)}\n\n"
+                        "Fix every defect QA listed and return the complete corrected document. "
+                    )
+                else:
+                    context += f"## Task plan\n{_clip(plan_text, 2500)}\n\n"
                 dev_exec, _ = self._run_agent_step(
                     run_id=run_id,
                     project_id=project_id,
@@ -504,8 +524,7 @@ class AgentOrchestrator:
                     agent_id="gameplay_developer",
                     prompt=(
                         f"Request: {request_text}\nEngine: {project['engine']}\n\n"
-                        f"## Architecture plan\n{_clip(arch_text, 5000)}\n\n"
-                        f"## Task plan\n{_clip(plan_text, 2500)}\n\n"
+                        f"{context}"
                         "Write the implementation spec in Markdown, following the architecture plan, with code where useful."
                     ),
                     deterministic_output=impl_doc,
@@ -603,6 +622,7 @@ class AgentOrchestrator:
                 )
                 qa_status = str(qa_exec["validation_result"])
                 qa_passed = qa_status == "PASS"
+                templates_only = bool(qa_exec["fallback_used"])
                 qa_art = self.store.create_artifact(
                     project_id=project_id,
                     task_id=t_qa["task_id"],
@@ -632,8 +652,25 @@ class AgentOrchestrator:
                     )
                 else:
                     self.store.update_task(t_qa["task_id"], status="FAILED", output_artifact_id=qa_art["artifact_id"], error="QA checks failed")
+                    # Send the work back. A later resume_run also starts from here instead of re-grading the same file.
+                    completed_stages.remove("DEVELOPER")
+                    checkpoint["qa_feedback"] = qa_exec["output_text"]
+                    reworks = int(checkpoint.get("rework_count", 0))
+                    # Templates never change, so only a live model is worth another attempt.
+                    if not templates_only and reworks < self.MAX_QA_REWORK:
+                        checkpoint["rework_count"] = reworks + 1
+                        self.store.update_run(run_id, current_stage="DEVELOPER", checkpoint=checkpoint)
+                        self.store.emit_event(
+                            "run.rework",
+                            "orchestrator",
+                            f"QA rejected the deliverable; developer revision {reworks + 1}/{self.MAX_QA_REWORK}.",
+                            project_id,
+                            run_id,
+                        )
+                        return None
+                    checkpoint["rework_count"] = 0
                     final_run = self.store.update_run(
-                        run_id, status="FAILED", current_stage="QA", checkpoint=checkpoint, error="QA validation failed", completed=True
+                        run_id, status="FAILED", current_stage="DEVELOPER", checkpoint=checkpoint, error="QA validation failed", completed=True
                     )
             else:
                 final_run = self.store.update_run(
