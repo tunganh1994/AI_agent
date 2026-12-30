@@ -1,0 +1,30 @@
+{
+  "workflow_name": "POC-001 Charizard Low-VRAM SD1.5 Anime Cel-Shaded",
+  "target_hardware": "NVIDIA GeForce GTX 1650 (4096 MiB VRAM, 3935 MiB free), 16 GB RAM",
+  "launch_flags_recommended": ["--listen", "127.0.0.1", "--port", "8188", "--lowvram", "--fp16-vae"],
+  "checkpoint_requirement": "SD 1.5 anime/cel-shaded checkpoint (.safetensors, ~2.0 GB). Do NOT use SDXL/Flux on 4 GB VRAM.",
+  "optional_conditioning_notes": "Add ControlNet Lineart/Canny (weight ~0.7) for silhouette lock and IP-Adapter (weight ~0.5) for MONSTERBOUND cel-shading transfer only after verifying node compatibility.",
+  "workflow": {
+    "3": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": 20,
+        "cfg": 7.0,
+        "sampler_name": "euler_ancestral",
+        "scheduler": "normal",
+        "denoise": 1.0,
+        "model": ["4", 0],
+        "positive": ["6", 0],
+        "negative": ["7", 0],
+        "latent_image": ["5", 0]
+      }
+    },
+    "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "REPLACE_WITH_INSTALLED_SD15_ANIME_CHECKPOINT.safetensors"}},
+    "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 768, "batch_size": 1}},
+    "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "full body charizard dragon, cute stylized anime fantasy, cel shading, clean dark #1B2A4A outline, orange body, cream belly, teal inner wings, flame tail, plain white background, HD-2D JRPG sprite, crisp lighting, centered, no crop", "clip": ["4", 1]}},
+    "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "photorealistic, 3d render, blurry, cropped, extra limbs, duplicate tail, watermark, signature, text, logo, messy sketch", "clip": ["4", 1]}},
+    "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+    "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "CREATURE-006_CHARIZARD_poc001", "images": ["8", 0]}}
+  }
+}
