@@ -5,15 +5,16 @@
 - The **Art QA Agent** must be independent from the agent that generated the candidate asset (`author_agent != qa_agent`).
 - When no `VisionQAProvider` is available, `VisionQAProvider.inspect()` returns `passed=None` and `available=False` — it **never** fakes a `PASS` or `FAIL` verdict.
 
-## 2. Tier 1 — Deterministic Automated Checks (Zero LLM Cost)
+## 2. Tier 1 — Deterministic Automated Checks (Implemented in G1, Zero LLM Cost)
 
-Planned checks executed before any vision model call:
-1. Valid stable ID (`validate_stable_id()`).
-2. File exists, non-empty, valid SHA-256 digest matching metadata.
-3. Allowed file format (e.g., `.png` for sprites, `.webp` for concepts, `.glb`/`.gltf` for stylized 3D env props).
-4. Exact dimensions and aspect ratio match specification.
-5. Alpha channel / transparency validation for 2D character/creature sprites.
-6. Naming & folder placement matches canonical workspace paths (no overwrite of `APPROVED`).
+Implemented in `tools/asset-tools/ngs_graphics/asset_tools.py` and exposed via `MCPToolRegistry`:
+1. Valid stable ID (`validate_stable_id()`) and filename (`asset.validate_naming`).
+2. File exists, non-empty, valid SHA-256 digest (`inspect_image()` / `asset.validate_image`).
+3. Validated image format: `PNG`, `JPEG`, `WEBP` (magic bytes & header structure; detects corrupted/truncated files).
+4. Exact dimensions, aspect ratio, and container-level alpha channel detection (`has_alpha`).
+5. Duplicate file detection by SHA-256 (`detect_duplicates()` / `asset.check_duplicates`).
+6. Canonical directory structure check (`approved`, `concept`, `review`, `rejected`).
+7. Mandatory reference integrity gate (`ref.validate_mandatory`).
 
 ## 3. Tier 2 — Vision-Based Style & Quality Checks (Optional `VisionQAProvider`)
 

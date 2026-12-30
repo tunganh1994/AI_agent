@@ -1,19 +1,22 @@
 # Graphics Agent Architecture — Phase G0 Foundation
 
-Status: **Foundation Implemented (Interfaces & Schemas Only — No Live Image/Animation Provider Yet)**
+Status: **Phase G1 Implemented (Deterministic Tools, Reference Import & Agent Registration — No Live Image/Animation Provider Yet)**
 Project Scope: **MONSTERBOUND** (visual rules kept in workspace/config, not hardcoded in NGS core)
 
-## 1. Mandatory Project Context Inspection (Verified)
+## 1. Mandatory Project Context Inspection (Updated in G1)
 
-Searched both `D:\IdeaProjects\AI_agent` and `D:\NexusGameStudio`:
-- `MONSTERBOUND_VISUAL_STYLE_GUIDE.md` — **not present in repository** (must be imported when provided)
-- `environment_master` — **not present in repository**
-- `character_master` — **not present in repository**
-- `CHARACTER_ASSET_REGISTRY.md` — **not present in repository**
-- `CREATURE_ASSET_REGISTRY.md` — **not present in repository**
-- Approved/rejected asset folders — **not present yet**
+Real MONSTERBOUND project found read-only at `D:\MONSTERBOUND_project` and indexed into `game-workspace/MONSTERBOUND/references_manifest.json` via `scripts/import_monsterbound_refs.py`:
+- `MONSTERBOUND_VISUAL_STYLE_GUIDE.md` — **Found & registered** (`REF-STYLE-GUIDE-001`, mandatory)
+- `CHARACTER_ASSET_REGISTRY.md` — **Found & registered** (`REF-CHAR-REG-001`, mandatory)
+- `CREATURE_ASSET_REGISTRY.md` — **Found & registered** (`REF-CRT-REG-001`, mandatory)
+- `MASTER_CHARACTER_REFERENCE.png` — **Found & registered** (`REF-CHAR-MASTER-001`, mandatory, `180x392`)
+- `MASTER_ENVIRONMENT_REFERENCE.png` — **Found & registered** (`REF-ENV-MASTER-001`, mandatory, `1280x588`)
+- `CHAR-001_ARIS/approved/` — **6 PNGs found & registered** (all originals untouched)
+- `CREATURE-001_EMBERCUB/approved/` — empty; `review/` has `front_v02.png` and `front_v03.png`
 
-No external registries were fabricated or modified. The preserved MONSTERBOUND visual direction is anchored in `tools/asset-tools/ngs_graphics/schemas.py` (`MONSTERBOUND_VISUAL_BASELINE`):
+See [REFERENCE_MANAGEMENT_SPECIFICATION.md](REFERENCE_MANAGEMENT_SPECIFICATION.md) for full hashes and paths.
+
+The preserved MONSTERBOUND visual direction is anchored in `tools/asset-tools/ngs_graphics/schemas.py` (`MONSTERBOUND_VISUAL_BASELINE`):
 - **Cute Stylized Anime Fantasy**
 - **Cel Shading**
 - **HD-2D**
@@ -47,7 +50,11 @@ flowchart LR
 
 - **State & Governance**: Reuses `MemoryStore` (`assets`, `asset_history`, `approvals`, `artifacts`, `tool_invocations`).
 - **Immutability**: `APPROVED` assets raise `AssetGovernanceError` (HTTP `409`) on overwrite/downgrade/delete without an `APPROVED` human approval record.
+- **Registered Agent Profiles (`agents/catalog.yaml`)**: `design_agent`, `art_generation_agent`, `animation_agent`, `art_qa_agent`, `asset_integration_agent` (all with `can_approve_own_work: false`).
+- **Registered MCP Tools (`tools/mcp/ngs_mcp/registry.py`)**: `asset.validate_image`, `asset.check_duplicates`, `asset.validate_naming`, `ref.validate_mandatory` (enforced by least-privilege permissions & logged in SQLite `tool_invocations`).
 - **Code Locations**:
   - `tools/asset-tools/ngs_graphics/schemas.py`
   - `tools/asset-tools/ngs_graphics/providers.py`
+  - `tools/asset-tools/ngs_graphics/asset_tools.py`
+  - `tools/asset-tools/ngs_graphics/reference_manager.py`
   - `tools/asset-tools/ngs_graphics/__init__.py`

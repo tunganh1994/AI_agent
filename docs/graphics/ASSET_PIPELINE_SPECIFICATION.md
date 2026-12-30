@@ -26,8 +26,11 @@ flowchart LR
 
 ## 2. Canonical Asset ID & Metadata Schema
 
-Implemented in `tools/asset-tools/ngs_graphics/schemas.py`:
-- **ID Pattern**: `^(CHR|CRT|ENV|PRP|UI|VFX)-[A-Z0-9]{2,16}-\d{3}$` (e.g., `CRT-EMBERFOX-001`, `CHR-HERO-001`).
+Implemented in `tools/asset-tools/ngs_graphics/schemas.py` and `asset_tools.py`:
+- **ID Patterns (both supported for G0 compatibility + real MONSTERBOUND assets)**:
+  - G0 canonical: `^(CHR|CRT|ENV|PRP|UI|VFX)-[A-Z0-9]{2,16}-\d{3}$` (e.g., `CRT-EMBERFOX-001`)
+  - MONSTERBOUND real: `^(CHAR|CREATURE|ENV|PROP|UI|VFX)-\d{3}_[A-Z0-9_]+$` (e.g., `CHAR-001_ARIS`, `CREATURE-001_EMBERCUB`)
+- **Mandatory Reference Gate**: Generation/editing must pass `ReferenceManager.validate_mandatory_references()` (`ref.validate_mandatory` MCP tool) before proceeding.
 - **Required Fields**: `asset_id`, `entity_id`, `project_id`, `name`, `category`, `stage`, `version`, `file_path`, `file_format`, `dimensions`, `sha256`, `provenance`, `reference_images`, `qa_status`, `approval_status`, `style_anchors`, `rejection_reason`.
 - **Governance Rules Enforced by `GraphicsAssetMetadata.validate()`**:
   - `version >= 1`

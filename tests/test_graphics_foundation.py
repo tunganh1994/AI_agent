@@ -44,7 +44,7 @@ class TestGraphicsFoundation(unittest.TestCase):
         self.assertEqual(MONSTERBOUND_VISUAL_BASELINE["presentation"], "HD-2D")
         self.assertEqual(MONSTERBOUND_VISUAL_BASELINE["characters_and_creatures"], "2D characters and creatures")
         self.assertEqual(MONSTERBOUND_VISUAL_BASELINE["environments"], "Stylized 3D environments")
-        self.assertEqual(MONSTERBOUND_VISUAL_BASELINE["external_references_status"], "not_imported_into_repo")
+        self.assertEqual(MONSTERBOUND_VISUAL_BASELINE["external_references_status"], "verified_local_manifest_imported")
 
     def test_metadata_validation_and_immutability(self) -> None:
         digest = compute_sha256_bytes(b"sample sprite bytes")

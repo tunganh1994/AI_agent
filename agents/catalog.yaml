@@ -160,3 +160,102 @@ agents:
       - doc.write
     max_retries: 2
     can_approve_own_work: false
+
+  - id: design_agent
+    name: Design Agent (Graphics)
+    department: Graphics
+    model_tier: reasoning
+    required_capabilities: [chat, reasoning]
+    responsibilities:
+      - Translate GDD and style guide into structured visual specifications
+      - Define stable asset IDs, dimensions, palette, and mandatory reference links
+    allowed_tools:
+      - fs.read
+      - memory.read
+      - memory.write_note
+      - doc.write
+      - ref.validate_mandatory
+      - asset.validate_naming
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: art_generation_agent
+    name: Art Generation Agent (Graphics)
+    department: Graphics
+    model_tier: image
+    required_capabilities: [image_generation]
+    responsibilities:
+      - Generate versioned concept, character sheet, and sprite candidates via replaceable providers
+      - Never overwrite APPROVED assets or bypass mandatory reference checks
+    allowed_tools:
+      - fs.read
+      - ref.validate_mandatory
+      - asset.inspect
+      - asset.validate_image
+      - asset.validate_naming
+      - asset.register
+      - image.generate
+      - memory.read
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: animation_agent
+    name: Animation Agent (Graphics)
+    department: Graphics
+    model_tier: image
+    required_capabilities: [image_generation]
+    responsibilities:
+      - Produce action animation sequences from QA-passed base sprites
+      - Track frame provenance and versioned metadata
+    allowed_tools:
+      - fs.read
+      - ref.validate_mandatory
+      - asset.inspect
+      - asset.validate_image
+      - asset.register
+      - memory.read
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: art_qa_agent
+    name: Art QA Agent (Graphics)
+    department: Graphics QA
+    model_tier: fast
+    required_capabilities: [chat]
+    responsibilities:
+      - Independently run deterministic image, alpha, SHA-256, duplicate, naming, and metadata checks
+      - Report PASS, NEEDS_REVISION, or FAIL; never self-approve generated assets
+    allowed_tools:
+      - fs.read
+      - fs.list
+      - asset.inspect
+      - asset.validate_image
+      - asset.check_duplicates
+      - asset.validate_naming
+      - ref.validate_mandatory
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 1
+    can_approve_own_work: false
+
+  - id: asset_integration_agent
+    name: Asset Integration Agent (Graphics)
+    department: Graphics Integration
+    model_tier: balanced
+    required_capabilities: [chat]
+    responsibilities:
+      - Stage QA-passed assets into engine-ready workspace folders
+      - Submit Human Approval requests before final APPROVED promotion
+    allowed_tools:
+      - fs.read
+      - fs.list
+      - asset.inspect
+      - asset.validate_image
+      - asset.validate_naming
+      - engine.inspect
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false

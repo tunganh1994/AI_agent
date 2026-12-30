@@ -7,10 +7,12 @@
 - Author 5 specification docs under `docs/graphics/`.
 - Unit tests verifying schema rules, ID validation, immutability, and honest unavailable provider responses.
 
-## Phase G1 — Deterministic Asset Tools & Reference Import
-- Import actual `MONSTERBOUND_VISUAL_STYLE_GUIDE.md`, `character_master`, `environment_master`, and registries once provided by user.
-- Implement deterministic image inspection (dimensions, format, alpha channel, SHA-256) using lightweight imaging library.
-- Wire Graphics Agent profiles into `agents/catalog.yaml` and `MCPToolRegistry`.
+## Phase G1 — Deterministic Asset Tools & Reference Import *(Current: **Completed**)*
+- Located & indexed 13 real MONSTERBOUND reference files read-only from `D:\MONSTERBOUND_project` into `game-workspace/MONSTERBOUND/references_manifest.json` (`validate_mandatory_references()` passes 5/5).
+- Implemented pure-Python `asset_tools.py` (PNG/JPEG/WebP validation, dimensions, aspect ratio, alpha detection, best-effort PNG palette, SHA-256, duplicate detection, naming & directory checks).
+- Implemented `reference_manager.py` (register, SHA-256 verify, mandatory gate, traceability).
+- Integrated all 5 Graphics Agent roles into `agents/catalog.yaml` and 4 new MCP tools into `MCPToolRegistry`.
+- Full test suite passing: **21/21 tests**.
 
 ## Phase G2 — First Verified Image Generation & Editing Provider
 - Connect one verified replaceable provider (cloud API or external GPU host) behind `ImageGenerationProvider` / `ImageEditingProvider`.

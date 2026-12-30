@@ -1,3 +1,12 @@
+from .asset_tools import (
+    CANONICAL_ASSET_SUBDIRS,
+    SUPPORTED_FORMATS,
+    detect_duplicates,
+    inspect_image,
+    validate_asset_directory,
+    validate_asset_naming,
+    validate_metadata_object,
+)
 from .providers import (
     AnimationGenerationProvider,
     AnimationGenerationRequest,
@@ -15,6 +24,7 @@ from .providers import (
     VisionQARequest,
     VisionQAResult,
 )
+from .reference_manager import ReferenceManager, ReferenceRecord
 from .schemas import (
     ApprovalStatus,
     AssetCategory,
@@ -35,6 +45,7 @@ __all__ = [
     "ApprovalStatus",
     "AssetCategory",
     "AssetProvenance",
+    "CANONICAL_ASSET_SUBDIRS",
     "GraphicsAssetMetadata",
     "GraphicsProviderRegistry",
     "ImageEditingProvider",
@@ -45,6 +56,9 @@ __all__ = [
     "PipelineStage",
     "ProviderResult",
     "QAStatus",
+    "ReferenceManager",
+    "ReferenceRecord",
+    "SUPPORTED_FORMATS",
     "UnconfiguredAnimationProvider",
     "UnconfiguredImageEditingProvider",
     "UnconfiguredImageGenerationProvider",
@@ -55,5 +69,10 @@ __all__ = [
     "can_mutate_asset",
     "compute_sha256_bytes",
     "compute_sha256_file",
+    "detect_duplicates",
+    "inspect_image",
+    "validate_asset_directory",
+    "validate_asset_naming",
+    "validate_metadata_object",
     "validate_stable_id",
 ]

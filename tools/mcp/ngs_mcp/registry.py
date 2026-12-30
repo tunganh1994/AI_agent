@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,6 +11,12 @@ from typing import Any, Callable
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore, sha256_file, sha256_text
 from services.ngs_config import REPO_ROOT, resolve_safe_path
+
+_ASSET_TOOLS_DIR = REPO_ROOT / "tools" / "asset-tools"
+if str(_ASSET_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_ASSET_TOOLS_DIR))
+
+from ngs_graphics import ReferenceManager, detect_duplicates, inspect_image, validate_asset_naming  # noqa: E402
 
 
 class ToolPermissionError(PermissionError):
@@ -276,6 +283,58 @@ class MCPToolRegistry:
                 handler=self._tool_test_run,
             )
         )
+        self.register(
+            ToolDefinition(
+                name="asset.validate_image",
+                category="asset_inspection",
+                description="Validate PNG/JPEG/WebP format, dimensions, aspect ratio, alpha channel, palette, and SHA-256.",
+                input_schema={"path": "string"},
+                output_schema={"ok": "bool", "format": "string", "width": "int", "height": "int", "has_alpha": "bool", "sha256": "string"},
+                risk_level="low",
+                timeout_seconds=15,
+                available=True,
+                handler=self._tool_asset_validate_image,
+            )
+        )
+        self.register(
+            ToolDefinition(
+                name="asset.check_duplicates",
+                category="asset_inspection",
+                description="Detect duplicate asset files by identical SHA-256 digest.",
+                input_schema={"paths": "string[]"},
+                output_schema={"ok": "bool", "duplicate_count": "int", "duplicate_groups": "object"},
+                risk_level="low",
+                timeout_seconds=15,
+                available=True,
+                handler=self._tool_asset_check_duplicates,
+            )
+        )
+        self.register(
+            ToolDefinition(
+                name="asset.validate_naming",
+                category="asset_inspection",
+                description="Validate asset filename against MONSTERBOUND/NGS canonical naming rules.",
+                input_schema={"filename": "string"},
+                output_schema={"ok": "bool", "error_code": "string?"},
+                risk_level="low",
+                timeout_seconds=5,
+                available=True,
+                handler=self._tool_asset_validate_naming,
+            )
+        )
+        self.register(
+            ToolDefinition(
+                name="ref.validate_mandatory",
+                category="asset_governance",
+                description="Verify all mandatory references exist and match their recorded SHA-256 digests.",
+                input_schema={"manifest_path": "string?"},
+                output_schema={"ok": "bool", "checked": "int", "failures": "object[]"},
+                risk_level="low",
+                timeout_seconds=15,
+                available=True,
+                handler=self._tool_ref_validate_mandatory,
+            )
+        )
 
     def _tool_fs_list(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         target = resolve_safe_path(args.get("path", "game-workspace"), root=ctx["repo_root"])
@@ -409,3 +468,22 @@ class MCPToolRegistry:
             {"name": "no_unredacted_sk_key", "passed": "sk-" not in content},
         ]
         return {"passed": all(c["passed"] for c in checks), "checks": checks}
+
+    def _tool_asset_validate_image(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        target = resolve_safe_path(args["path"], root=ctx["repo_root"])
+        return inspect_image(target)
+
+    def _tool_asset_check_duplicates(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        safe_paths = [resolve_safe_path(p, root=ctx["repo_root"]) for p in args.get("paths", [])]
+        return detect_duplicates(safe_paths)
+
+    def _tool_asset_validate_naming(self, args: dict[str, Any], _ctx: dict[str, Any]) -> dict[str, Any]:
+        return validate_asset_naming(str(args.get("filename", "")))
+
+    def _tool_ref_validate_mandatory(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        manifest_rel = args.get("manifest_path") or f"game-workspace/{ctx.get('project_id') or 'MONSTERBOUND'}/references_manifest.json"
+        target = resolve_safe_path(manifest_rel, root=ctx["repo_root"])
+        if not target.exists():
+            return {"ok": False, "error_code": "MANIFEST_NOT_FOUND", "checked": 0, "failures": [{"path": str(target)}]}
+        rm = ReferenceManager(target)
+        return rm.validate_mandatory_references()

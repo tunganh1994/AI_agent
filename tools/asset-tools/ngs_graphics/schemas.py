@@ -49,7 +49,9 @@ class ApprovalStatus(str, Enum):
     DEPRECATED = "DEPRECATED"
 
 
-STABLE_ID_PATTERN = re.compile(r"^(CHR|CRT|ENV|PRP|UI|VFX)-[A-Z0-9]{2,16}-\d{3}$")
+STABLE_ID_PATTERN = re.compile(
+    r"^((CHR|CRT|ENV|PRP|UI|VFX)-[A-Z0-9]{2,16}-\d{3}|(CHAR|CREATURE|ENV|PROP|UI|VFX)-\d{3}_[A-Z0-9_]+)$"
+)
 
 MONSTERBOUND_VISUAL_BASELINE: dict[str, Any] = {
     "style": "Cute Stylized Anime Fantasy",
@@ -58,7 +60,7 @@ MONSTERBOUND_VISUAL_BASELINE: dict[str, Any] = {
     "characters_and_creatures": "2D characters and creatures",
     "environments": "Stylized 3D environments",
     "consistency_rule": "Consistent art direction anchored to external master references",
-    "external_references_status": "not_imported_into_repo",
+    "external_references_status": "verified_local_manifest_imported",
 }
 
 
