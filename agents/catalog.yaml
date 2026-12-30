@@ -1,0 +1,162 @@
+# Agent Definitions — NEXUS GAME STUDIO
+# Loaded dynamically by the Agent Registry. No game-specific rules hardcoded.
+
+agents:
+  - id: director
+    name: Director Agent
+    department: Leadership
+    model_tier: reasoning
+    required_capabilities: [chat, reasoning]
+    responsibilities:
+      - Interpret user requests and frame project objectives
+      - Orchestrate hierarchical workflow and delegate to specialists
+      - Monitor dependencies, resolve blockers, and escalate decisions
+    allowed_tools:
+      - memory.read
+      - memory.write_note
+      - git.status
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: architect
+    name: Architect Agent
+    department: Architecture
+    model_tier: reasoning
+    required_capabilities: [chat, reasoning]
+    responsibilities:
+      - Analyze requirements and validate technical feasibility
+      - Design system architecture and produce TDD / ADR drafts
+      - Define technical standards and interface contracts
+    allowed_tools:
+      - fs.read
+      - fs.list
+      - memory.read
+      - memory.write_note
+      - code.analyze
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: producer
+    name: Producer Agent
+    department: Production
+    model_tier: balanced
+    required_capabilities: [chat]
+    responsibilities:
+      - Decompose architecture plans into executable tasks with dependencies
+      - Assign tasks to specialized agents and track milestones
+      - Generate production progress reports and detect bottlenecks
+    allowed_tools:
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: game_designer
+    name: Game Designer Agent
+    department: Design
+    model_tier: balanced
+    required_capabilities: [chat, reasoning]
+    responsibilities:
+      - Design core gameplay loop, mechanics, progression, and balance
+      - Author and refine Game Design Documents (GDD)
+    allowed_tools:
+      - fs.read
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: narrative_designer
+    name: Narrative Designer Agent
+    department: Design
+    model_tier: balanced
+    required_capabilities: [chat]
+    responsibilities:
+      - World building, lore consistency, characters, quests, and dialogue
+    allowed_tools:
+      - fs.read
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: gameplay_developer
+    name: Gameplay Developer Agent
+    department: Engineering
+    model_tier: balanced
+    required_capabilities: [chat, coding]
+    responsibilities:
+      - Implement gameplay systems and modules inside authorized workspace
+      - Write automated tests and fix defects
+      - Integrate validated assets
+    allowed_tools:
+      - fs.read
+      - fs.list
+      - fs.write
+      - code.analyze
+      - git.status
+      - doc.write
+      - engine.inspect
+      - memory.read
+      - memory.write_note
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: concept_artist
+    name: Concept Artist Agent
+    department: Creative
+    model_tier: image
+    required_capabilities: [image_generation]
+    responsibilities:
+      - Produce visual concept specifications and style guides
+      - Generate versioned asset candidates (never overwrite APPROVED assets)
+    allowed_tools:
+      - fs.read
+      - asset.inspect
+      - asset.register
+      - image.generate
+      - memory.read
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false
+
+  - id: qa
+    name: QA Engineer Agent
+    department: Quality Assurance
+    model_tier: fast
+    required_capabilities: [chat]
+    responsibilities:
+      - Independently verify code, artifacts, and assets against acceptance criteria
+      - Report defects and block release on failed checks
+    allowed_tools:
+      - fs.read
+      - fs.list
+      - code.analyze
+      - asset.inspect
+      - test.run
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 1
+    can_approve_own_work: false
+
+  - id: researcher
+    name: Research Agent
+    department: Research
+    model_tier: fast
+    required_capabilities: [chat]
+    responsibilities:
+      - Evaluate engines, tools, and industry references
+      - Distinguish verified facts from assumptions with citations
+    allowed_tools:
+      - fs.read
+      - memory.read
+      - memory.write_note
+      - doc.write
+    max_retries: 2
+    can_approve_own_work: false

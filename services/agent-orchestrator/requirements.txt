@@ -1,0 +1,8 @@
+# Optional full Python ecosystem dependencies for NGS Agent Orchestrator.
+# Core runtime works with Python 3.13 stdlib + PyYAML alone.
+PyYAML>=6.0.2
+pydantic>=2.9.0
+langgraph>=0.2.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pytest>=8.3.0

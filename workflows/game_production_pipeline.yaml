@@ -1,0 +1,51 @@
+# Reusable 7-Stage Game Production Pipeline Template (Engine-Agnostic)
+
+name: standard_game_production_pipeline
+version: "1.0.0"
+
+stages:
+  - id: concept
+    name: Stage 1 - Concept
+    owner: director
+    outputs: [game_concept, genre, target_platforms, core_loop, scope_assessment]
+
+  - id: pre_production
+    name: Stage 2 - Pre-production
+    owner: architect
+    depends_on: [concept]
+    outputs: [gdd, tdd, architecture, style_guide, milestone_plan, risk_register]
+
+  - id: production_planning
+    name: Stage 3 - Production Planning
+    owner: producer
+    depends_on: [pre_production]
+    outputs: [wbs, task_dependencies, agent_assignments, acceptance_criteria]
+
+  - id: asset_production
+    name: Stage 4 - Asset Production
+    owner: concept_artist
+    depends_on: [production_planning]
+    governance:
+      enforce_sha256: true
+      immutable_when_approved: true
+      require_visual_qa: true
+
+  - id: development
+    name: Stage 5 - Development
+    owner: gameplay_developer
+    depends_on: [production_planning]
+    outputs: [source_code, unit_tests, integration_tests]
+
+  - id: qa
+    name: Stage 6 - QA
+    owner: qa
+    depends_on: [development]
+    independent_from_producer: true
+    outputs: [qa_report, defect_list]
+
+  - id: release
+    name: Stage 7 - Release
+    owner: producer
+    depends_on: [qa]
+    requires_human_approval: true
+    outputs: [release_checklist, changelog, version_info]

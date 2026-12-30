@@ -1,0 +1,20 @@
+{
+  "name": "@ngs/api-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fastify + TypeScript Application API scaffold (requires Node.js 20+). Use scripts/start_studio.py in Python-only environments.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "@fastify/cors": "^10.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0"
+  }
+}

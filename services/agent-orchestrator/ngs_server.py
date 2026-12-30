@@ -1,0 +1,249 @@
+"""Zero-dependency HTTP REST + Studio UI server for NEXUS GAME STUDIO."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+_ORCH_DIR = Path(__file__).resolve().parent
+if str(_ORCH_DIR) not in sys.path:
+    sys.path.insert(0, str(_ORCH_DIR))
+
+from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
+from ngs_orchestrator import AgentOrchestrator  # noqa: E402
+from services.ngs_config import load_dotenv_file, redact_secrets  # noqa: E402
+
+STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
+
+
+class NGSAppState:
+    def __init__(self, db_path: str | Path | None = None, repo_root: Path | None = None) -> None:
+        load_dotenv_file()
+        self.repo_root = (repo_root or REPO_ROOT).resolve()
+        resolved_db = db_path or os.environ.get("NGS_DB_PATH") or (self.repo_root / "data" / "ngs_studio.sqlite3")
+        self.store = MemoryStore(resolved_db)
+        self.orchestrator = AgentOrchestrator(store=self.store, repo_root=self.repo_root)
+
+
+def create_handler(state: NGSAppState):
+    class NGSRequestHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            # Keep stdout clean for structured logs / tests
+            return
+
+        def _send_json(self, status: int, payload: Any) -> None:
+            raw = json.dumps(payload, default=str).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0:
+                return {}
+            body = self.rfile.read(length).decode("utf-8")
+            return json.loads(body) if body.strip() else {}
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path
+            qs = parse_qs(parsed.query)
+            project_id = qs.get("project_id", [None])[0]
+            run_id = qs.get("run_id", [None])[0]
+
+            try:
+                if path == "/" or path == "/index.html":
+                    if not STUDIO_HTML_PATH.exists():
+                        self._send_json(404, {"error": "studio_ui.html not found"})
+                        return
+                    html = STUDIO_HTML_PATH.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(html)))
+                    self.end_headers()
+                    self.wfile.write(html)
+                    return
+
+                if path == "/api/health":
+                    self._send_json(200, {"status": "ok", "service": "nexus-game-studio", "runtime": "python-3.13"})
+                elif path == "/api/dashboard":
+                    projects = state.store.list_projects()
+                    tasks = state.store.list_tasks(project_id=project_id)
+                    runs = state.store.list_runs(project_id=project_id)
+                    approvals = state.store.list_approvals(project_id=project_id, status="PENDING")
+                    assets = state.store.list_assets(project_id=project_id)
+                    usage = state.store.get_usage_summary(project_id=project_id)
+                    self._send_json(
+                        200,
+                        {
+                            "projects_count": len(projects),
+                            "agents_count": len(state.orchestrator.list_agents()),
+                            "runs_count": len(runs),
+                            "tasks_count": len(tasks),
+                            "tasks_completed": sum(1 for t in tasks if t["status"] == "COMPLETED"),
+                            "tasks_failed": sum(1 for t in tasks if t["status"] == "FAILED"),
+                            "pending_approvals": len(approvals),
+                            "assets_count": len(assets),
+                            "assets_approved": sum(1 for a in assets if a["status"] == "APPROVED"),
+                            "usage": usage,
+                            "recent_runs": runs[:5],
+                        },
+                    )
+                elif path == "/api/projects":
+                    self._send_json(200, {"projects": state.store.list_projects()})
+                elif path == "/api/agents":
+                    self._send_json(200, {"agents": state.orchestrator.list_agents()})
+                elif path == "/api/runs":
+                    self._send_json(200, {"runs": state.store.list_runs(project_id=project_id)})
+                elif path == "/api/tasks":
+                    self._send_json(200, {"tasks": state.store.list_tasks(project_id=project_id, run_id=run_id)})
+                elif path == "/api/executions":
+                    self._send_json(200, {"executions": state.store.list_executions(project_id=project_id, run_id=run_id)})
+                elif path == "/api/artifacts":
+                    self._send_json(200, {"artifacts": state.store.list_artifacts(project_id=project_id, run_id=run_id)})
+                elif path == "/api/assets":
+                    self._send_json(200, {"assets": state.store.list_assets(project_id=project_id)})
+                elif path == "/api/approvals":
+                    status = qs.get("status", [None])[0]
+                    self._send_json(200, {"approvals": state.store.list_approvals(project_id=project_id, status=status)})
+                elif path == "/api/models":
+                    self._send_json(200, {"providers": state.orchestrator.gateway.list_providers()})
+                elif path == "/api/tools":
+                    self._send_json(200, {"tools": state.orchestrator.tools.list_tools()})
+                elif path == "/api/tool-invocations":
+                    self._send_json(200, {"invocations": state.store.list_tool_invocations(project_id=project_id)})
+                elif path == "/api/memory":
+                    scope = qs.get("scope", [None])[0]
+                    self._send_json(200, {"entries": state.store.list_memory(project_id=project_id, scope=scope)})
+                elif path == "/api/events":
+                    after_id = int(qs.get("after_id", ["0"])[0])
+                    self._send_json(200, {"events": state.store.list_events(project_id=project_id, after_id=after_id)})
+                elif path == "/api/usage":
+                    self._send_json(200, state.store.get_usage_summary(project_id=project_id))
+                else:
+                    self._send_json(404, {"error": f"Not found: {path}"})
+            except Exception as exc:
+                self._send_json(500, {"error": redact_secrets(str(exc)), "trace": redact_secrets(traceback.format_exc())})
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path
+            try:
+                body = self._read_json()
+
+                if path == "/api/projects":
+                    pid = str(body.get("project_id", "")).strip()
+                    name = str(body.get("name", pid)).strip()
+                    if not pid:
+                        self._send_json(400, {"error": "project_id is required"})
+                        return
+                    project = state.store.upsert_project(
+                        project_id=pid,
+                        name=name,
+                        genre=str(body.get("genre", "")),
+                        engine=str(body.get("engine", "godot")),
+                        status=str(body.get("status", "ACTIVE")),
+                    )
+                    self._send_json(201, {"project": project})
+                    return
+
+                if path == "/api/runs":
+                    pid = str(body.get("project_id", "MONSTERBOUND"))
+                    req_text = str(body.get("request_text", "")).strip()
+                    if not req_text:
+                        self._send_json(400, {"error": "request_text is required"})
+                        return
+                    result = state.orchestrator.run_vertical_slice(project_id=pid, request_text=req_text)
+                    self._send_json(201, result)
+                    return
+
+                if path == "/api/assets":
+                    asset = state.store.register_asset(
+                        project_id=str(body.get("project_id", "MONSTERBOUND")),
+                        asset_id=str(body["asset_id"]),
+                        name=str(body["name"]),
+                        category=str(body.get("category", "concept")),
+                        file_path=str(body["file_path"]),
+                        file_format=str(body.get("file_format", "")),
+                        dimensions=str(body.get("dimensions", "")),
+                        source=str(body.get("source", "studio-ui")),
+                        style_reference=str(body.get("style_reference", "")),
+                        sha256=str(body.get("sha256", "")),
+                        status=str(body.get("status", "CONCEPT")),
+                        actor=str(body.get("actor", "user")),
+                    )
+                    self._send_json(201, {"asset": asset})
+                    return
+
+                if path.startswith("/api/assets/") and path.endswith("/status"):
+                    asset_id = path[len("/api/assets/") : -len("/status")].strip("/")
+                    asset = state.store.transition_asset_status(
+                        asset_id=asset_id,
+                        new_status=str(body["status"]),
+                        actor=str(body.get("actor", "user")),
+                        approval_id=body.get("approval_id"),
+                        note=str(body.get("note", "")),
+                        qa_status=body.get("qa_status"),
+                    )
+                    self._send_json(200, {"asset": asset})
+                    return
+
+                if path == "/api/approvals":
+                    appr = state.store.create_approval(
+                        project_id=str(body.get("project_id", "MONSTERBOUND")),
+                        action_type=str(body.get("action_type", "general")),
+                        requested_by_agent=str(body.get("requested_by_agent", "user")),
+                        title=str(body["title"]),
+                        description=str(body.get("description", "")),
+                        asset_id=body.get("asset_id"),
+                        diff_preview=str(body.get("diff_preview", "")),
+                    )
+                    self._send_json(201, {"approval": appr})
+                    return
+
+                if path.startswith("/api/approvals/") and path.endswith("/decide"):
+                    appr_id = path[len("/api/approvals/") : -len("/decide")].strip("/")
+                    appr = state.store.decide_approval(
+                        approval_id=appr_id,
+                        decision=str(body["decision"]),
+                        decided_by=str(body.get("decided_by", "human")),
+                        note=str(body.get("note", "")),
+                    )
+                    self._send_json(200, {"approval": appr})
+                    return
+
+                if path.startswith("/api/models/") and path.endswith("/health"):
+                    provider_id = path[len("/api/models/") : -len("/health")].strip("/")
+                    health = state.orchestrator.gateway.check_health(provider_id)
+                    self._send_json(200, health)
+                    return
+
+                self._send_json(404, {"error": f"Not found: {path}"})
+            except AssetGovernanceError as exc:
+                self._send_json(409, {"error": str(exc), "code": "ASSET_GOVERNANCE_VIOLATION"})
+            except PermissionError as exc:
+                self._send_json(403, {"error": str(exc), "code": "PERMISSION_DENIED"})
+            except KeyError as exc:
+                self._send_json(404, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(500, {"error": redact_secrets(str(exc))})
+
+    return NGSRequestHandler
+
+
+def create_server(host: str = "127.0.0.1", port: int = 8787, db_path: str | Path | None = None, repo_root: Path | None = None):
+    state = NGSAppState(db_path=db_path, repo_root=repo_root)
+    server = ThreadingHTTPServer((host, port), create_handler(state))
+    server.ngs_state = state  # type: ignore[attr-defined]
+    return server

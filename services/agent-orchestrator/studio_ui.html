@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NEXUS GAME STUDIO</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --panel: #131924;
+      --border: #232d3f;
+      --text: #e6ecf5;
+      --muted: #8a97ab;
+      --accent: #5b9dff;
+      --ok: #34d399;
+      --warn: #f59e0b;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    aside { width: 230px; background: #0f141e; border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .brand { font-weight: 700; font-size: 14px; letter-spacing: .08em; padding: 6px 10px 14px; color: var(--accent); border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+    nav button { width: 100%; text-align: left; background: transparent; color: var(--muted); border: 0; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    nav button.active, nav button:hover { background: #1a2333; color: var(--text); }
+    main { flex: 1; padding: 22px 26px; overflow-y: auto; }
+    h1 { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .metric { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .label { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #1f293b; }
+    .badge.ok { color: var(--ok); background: rgba(52,211,153,.12); }
+    .badge.warn { color: var(--warn); background: rgba(245,158,11,.12); }
+    .badge.err { color: var(--err); background: rgba(248,113,113,.12); }
+    .row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    input, select, textarea { background: #0c1017; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+    button.primary { background: var(--accent); color: #08101c; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #1f293b; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+    pre { background: #0a0e14; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; border: 1px solid var(--border); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">NEXUS GAME STUDIO</div>
+    <nav id="nav">
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="runs">Run Workflow</button>
+      <button data-tab="tasks">Tasks</button>
+      <button data-tab="executions">Execution Monitor</button>
+      <button data-tab="agents">Agents</button>
+      <button data-tab="artifacts">Artifacts</button>
+      <button data-tab="assets">Assets</button>
+      <button data-tab="approvals">Approvals</button>
+      <button data-tab="models">Model Gateway</button>
+      <button data-tab="tools">MCP Tools</button>
+      <button data-tab="memory">Memory</button>
+      <button data-tab="logs">Logs</button>
+    </nav>
+  </aside>
+  <main>
+    <div class="row" style="justify-content: space-between;">
+      <h1 id="page-title">Studio Dashboard</h1>
+      <button class="secondary" onclick="refreshCurrent()">Refresh</button>
+    </div>
+    <div id="content">Loading live studio state...</div>
+  </main>
+  <script>
+    let activeTab = 'dashboard';
+    const badge = (s) => {
+      const cls = ['COMPLETED','OK','APPROVED','PASS'].includes(s) ? 'ok' : ['FAILED','DENIED','REJECTED'].includes(s) ? 'err' : 'warn';
+      return `<span class="badge ${cls}">${s}</span>`;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || r.statusText);
+      return data;
+    }
+    async function runWorkflow(e) {
+      e.preventDefault();
+      const project_id = document.getElementById('run-project').value;
+      const request_text = document.getElementById('run-request').value.trim();
+      if (!request_text) return;
+      const out = document.getElementById('run-result');
+      out.textContent = 'Executing multi-agent workflow (Director -> Architect -> Producer -> Developer -> QA)...';
+      try {
+        const res = await api('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({project_id, request_text}) });
+        out.textContent = JSON.stringify({ run_id: res.run.run_id, status: res.run.status, qa_passed: res.qa_passed, tasks: res.tasks.length, artifacts: res.artifacts.length }, null, 2);
+      } catch (err) {
+        out.textContent = 'ERROR: ' + err.message;
+      }
+    }
+    async function checkHealth(providerId) {
+      const el = document.getElementById('health-' + providerId);
+      el.textContent = 'Checking...';
+      const res = await api(`/api/models/${providerId}/health`, { method: 'POST' });
+      el.textContent = `${res.status} (${res.http_status ?? 'n/a'}) - ${res.detail}`;
+    }
+    async function decideApproval(id, decision) {
+      await api(`/api/approvals/${id}/decide`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({decision, decided_by:'human'}) });
+      refreshCurrent();
+    }
+    async function refreshCurrent() {
+      const c = document.getElementById('content');
+      try {
+        if (activeTab === 'dashboard') {
+          const d = await api('/api/dashboard');
+          c.innerHTML = `<div class="grid">
+            <div class="card"><div class="label">Projects</div><div class="metric">${d.projects_count}</div></div>
+            <div class="card"><div class="label">Agents</div><div class="metric">${d.agents_count}</div></div>
+            <div class="card"><div class="label">Workflow Runs</div><div class="metric">${d.runs_count}</div></div>
+            <div class="card"><div class="label">Tasks Completed</div><div class="metric">${d.tasks_completed} / ${d.tasks_count}</div></div>
+            <div class="card"><div class="label">Assets (Approved)</div><div class="metric">${d.assets_approved} / ${d.assets_count}</div></div>
+            <div class="card"><div class="label">Pending Approvals</div><div class="metric">${d.pending_approvals}</div></div>
+            <div class="card"><div class="label">Model Calls</div><div class="metric">${d.usage.calls}</div></div>
+            <div class="card"><div class="label">Est. Cost (USD)</div><div class="metric">$${Number(d.usage.estimated_cost_usd).toFixed(4)}</div></div>
+          </div>
+          <div class="card"><h3>Recent Workflow Runs</h3><table><tr><th>Run ID</th><th>Project</th><th>Stage</th><th>Status</th><th>Request</th></tr>
+          ${d.recent_runs.map(r => `<tr><td>${esc(r.run_id)}</td><td>${esc(r.project_id)}</td><td>${esc(r.current_stage)}</td><td>${badge(r.status)}</td><td>${esc(r.request_text)}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No runs yet. Open "Run Workflow" to launch a real vertical slice.</td></tr>'}
+          </table></div>`;
+        } else if (activeTab === 'runs') {
+          const p = await api('/api/projects');
+          c.innerHTML = `<div class="card"><form onsubmit="runWorkflow(event)" class="row" style="flex-direction:column;align-items:stretch;">
+            <label class="label">Project</label>
+            <select id="run-project">${p.projects.map(x => `<option value="${esc(x.project_id)}">${esc(x.name)} (${esc(x.engine)})</option>`).join('')}</select>
+            <label class="label">Game Development Task Request</label>
+            <textarea id="run-request" rows="3" placeholder="Design and specify the creature capture stamina system"></textarea>
+            <div><button class="primary" type="submit">Execute Multi-Agent Workflow</button></div>
+          </form><pre id="run-result">Ready.</pre></div>`;
+        } else if (activeTab === 'tasks') {
+          const d = await api('/api/tasks');
+          c.innerHTML = `<div class="card"><table><tr><th>Task ID</th><th>Agent</th><th>Title</th><th>Status</th><th>Retries</th></tr>
+          ${d.tasks.map(t => `<tr><td>${esc(t.task_id)}</td><td>${esc(t.assigned_agent)}</td><td>${esc(t.title)}</td><td>${badge(t.status)}</td><td>${t.retry_count}/${t.max_retries}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No tasks yet.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'executions') {
+          const d = await api('/api/executions');
+          c.innerHTML = `<div class="card"><table><tr><th>Execution</th><th>Agent</th><th>Provider / Model</th><th>Tokens</th><th>Cost</th><th>State</th></tr>
+          ${d.executions.map(e => `<tr><td>${esc(e.execution_id)}</td><td>${esc(e.agent_id)}</td><td>${esc(e.provider)} / ${esc(e.model)}</td><td>${e.prompt_tokens + e.completion_tokens}</td><td>$${Number(e.estimated_cost_usd).toFixed(5)}</td><td>${badge(e.state)}</td></tr>`).join('') || '<tr><td colspan="6" class="label">No executions yet.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'agents') {
+          const d = await api('/api/agents');
+          c.innerHTML = `<div class="card"><table><tr><th>ID</th><th>Name</th><th>Department</th><th>Tier</th><th>Allowed Tools</th></tr>
+          ${d.agents.map(a => `<tr><td>${esc(a.id)}</td><td>${esc(a.name)}</td><td>${esc(a.department)}</td><td>${esc(a.model_tier)}</td><td>${esc((a.allowed_tools||[]).join(', '))}</td></tr>`).join('')}</table></div>`;
+        } else if (activeTab === 'artifacts') {
+          const d = await api('/api/artifacts');
+          c.innerHTML = `<div class="card"><table><tr><th>Artifact</th><th>Type</th><th>Agent</th><th>Path</th><th>Status</th><th>SHA-256</th></tr>
+          ${d.artifacts.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.artifact_type)}</td><td>${esc(a.created_by_agent)}</td><td>${esc(a.file_path || '-')}</td><td>${badge(a.status)}</td><td><code>${esc((a.sha256||'').slice(0,12))}</code></td></tr>`).join('') || '<tr><td colspan="6" class="label">No artifacts yet.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'assets') {
+          const d = await api('/api/assets');
+          c.innerHTML = `<div class="card"><table><tr><th>Asset ID</th><th>Name</th><th>Category</th><th>Ver</th><th>Status</th><th>QA</th><th>Path</th></tr>
+          ${d.assets.map(a => `<tr><td>${esc(a.asset_id)}</td><td>${esc(a.name)}</td><td>${esc(a.category)}</td><td>v${a.version}</td><td>${badge(a.status)}</td><td>${esc(a.qa_status)}</td><td>${esc(a.file_path)}</td></tr>`).join('') || '<tr><td colspan="7" class="label">No registered assets yet.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'approvals') {
+          const d = await api('/api/approvals');
+          c.innerHTML = `<div class="card"><table><tr><th>Approval</th><th>Action</th><th>Agent</th><th>Status</th><th>Decision</th></tr>
+          ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No approvals queued.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'models') {
+          const d = await api('/api/models');
+          c.innerHTML = `<div class="card"><table><tr><th>Provider</th><th>Base URL</th><th>Key Env</th><th>Configured</th><th>Action</th><th>Live Probe</th></tr>
+          ${d.providers.map(p => `<tr><td>${esc(p.provider_id)}</td><td><code>${esc(p.base_url)}</code></td><td>${esc(p.api_key_env || 'none')}</td><td>${badge(p.key_configured ? 'OK' : 'MISSING')}</td><td><button class="secondary" onclick="checkHealth('${p.provider_id}')">Health Check</button></td><td id="health-${p.provider_id}" class="label">${esc(p.verified_status)}</td></tr>`).join('')}</table></div>`;
+        } else if (activeTab === 'tools') {
+          const d = await api('/api/tools');
+          c.innerHTML = `<div class="card"><table><tr><th>Tool</th><th>Category</th><th>Risk</th><th>Available</th><th>Description</th></tr>
+          ${d.tools.map(t => `<tr><td><code>${esc(t.name)}</code></td><td>${esc(t.category)}</td><td>${esc(t.risk_level)}</td><td>${badge(t.available ? 'OK' : 'UNAVAILABLE')}</td><td>${esc(t.description)}</td></tr>`).join('')}</table></div>`;
+        } else if (activeTab === 'memory') {
+          const d = await api('/api/memory');
+          c.innerHTML = `<div class="card"><table><tr><th>Scope</th><th>Key</th><th>Author</th><th>Content</th></tr>
+          ${d.entries.map(m => `<tr><td>${esc(m.scope)}</td><td><code>${esc(m.key)}</code></td><td>${esc(m.created_by)}</td><td>${esc((m.content||'').slice(0,180))}</td></tr>`).join('') || '<tr><td colspan="4" class="label">No memory entries yet.</td></tr>'}</table></div>`;
+        } else if (activeTab === 'logs') {
+          const d = await api('/api/events');
+          c.innerHTML = `<div class="card"><table><tr><th>Time</th><th>Type</th><th>Source</th><th>Message</th></tr>
+          ${d.events.map(ev => `<tr><td>${esc(ev.created_at)}</td><td><code>${esc(ev.event_type)}</code></td><td>${esc(ev.source)}</td><td>${esc(ev.message)}</td></tr>`).join('') || '<tr><td colspan="4" class="label">No events yet.</td></tr>'}</table></div>`;
+        }
+      } catch (err) {
+        c.innerHTML = `<div class="card">Error loading data: ${esc(err.message)}</div>`;
+      }
+    }
+    document.querySelectorAll('#nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeTab = btn.dataset.tab;
+        document.getElementById('page-title').textContent = btn.textContent;
+        refreshCurrent();
+      });
+    });
+    refreshCurrent();
+  </script>
+</body>
+</html>

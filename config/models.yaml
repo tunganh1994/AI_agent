@@ -1,0 +1,111 @@
+# Model Gateway Configuration (no secrets in this file)
+# Secrets are resolved solely from environment variables named in `api_key_env`.
+
+default_tier: balanced
+fallback_provider: deterministic_local
+
+providers:
+  openai_compatible_local:
+    type: openai_compatible
+    base_url_env: NGS_PRIMARY_BASE_URL
+    default_base_url: "http://192.168.50.222:8317/v1"
+    api_key_env: NGS_MODEL_API_KEY
+    timeout_seconds: 30
+    max_retries: 2
+    verified_status: "reachable_requires_auth_401"
+    models:
+      gpt-image-2.6:
+        capabilities: [image_generation]
+        tier: image
+        input_cost_per_1k: 0.0
+        output_cost_per_1k: 0.04
+      default-chat:
+        capabilities: [chat, reasoning, coding]
+        tier: balanced
+        input_cost_per_1k: 0.001
+        output_cost_per_1k: 0.003
+
+  openai:
+    type: openai
+    base_url_env: OPENAI_BASE_URL
+    default_base_url: "https://api.openai.com/v1"
+    api_key_env: OPENAI_API_KEY
+    timeout_seconds: 45
+    max_retries: 2
+    verified_status: "unconfigured"
+    models:
+      gpt-4.1:
+        capabilities: [chat, reasoning, coding, vision]
+        tier: reasoning
+        input_cost_per_1k: 0.002
+        output_cost_per_1k: 0.008
+      gpt-4.1-mini:
+        capabilities: [chat, fast, coding]
+        tier: fast
+        input_cost_per_1k: 0.0004
+        output_cost_per_1k: 0.0016
+
+  anthropic:
+    type: anthropic
+    base_url_env: ANTHROPIC_BASE_URL
+    default_base_url: "https://api.anthropic.com/v1"
+    api_key_env: ANTHROPIC_API_KEY
+    timeout_seconds: 45
+    max_retries: 2
+    verified_status: "unconfigured"
+    models:
+      claude-sonnet-4:
+        capabilities: [chat, reasoning, coding, vision]
+        tier: reasoning
+        input_cost_per_1k: 0.003
+        output_cost_per_1k: 0.015
+
+  gemini:
+    type: gemini
+    base_url_env: GEMINI_BASE_URL
+    default_base_url: "https://generativelanguage.googleapis.com/v1beta"
+    api_key_env: GEMINI_API_KEY
+    timeout_seconds: 45
+    max_retries: 2
+    verified_status: "unconfigured"
+    models:
+      gemini-2.5-flash:
+        capabilities: [chat, fast, coding, vision]
+        tier: fast
+        input_cost_per_1k: 0.0003
+        output_cost_per_1k: 0.0012
+
+  deterministic_local:
+    type: deterministic_local
+    base_url_env: ""
+    default_base_url: "local://deterministic"
+    api_key_env: ""
+    timeout_seconds: 5
+    max_retries: 0
+    verified_status: "verified_local"
+    models:
+      ngs-structured-planner-v1:
+        capabilities: [chat, reasoning, coding, fast, qa_validation]
+        tier: fast
+        input_cost_per_1k: 0.0
+        output_cost_per_1k: 0.0
+
+routing:
+  architecture:
+    tier: reasoning
+    required_capabilities: [reasoning]
+  coding:
+    tier: balanced
+    required_capabilities: [coding]
+  qa_validation:
+    tier: fast
+    required_capabilities: [chat]
+  classification:
+    tier: fast
+    required_capabilities: [fast]
+  image_generation:
+    tier: image
+    required_capabilities: [image_generation]
+  vision_qa:
+    tier: reasoning
+    required_capabilities: [vision]

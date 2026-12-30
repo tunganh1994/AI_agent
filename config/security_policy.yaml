@@ -1,0 +1,50 @@
+# Security, Workspace Path Whitelist, and Asset Governance Policy
+
+workspace:
+  allowed_write_roots:
+    - "game-workspace"
+    - "data"
+    - "docs/generated"
+  readonly_roots:
+    - "config"
+    - ".git"
+  blocked_patterns:
+    - "**/.env"
+    - "**/.env.*"
+    - "**/*.pem"
+    - "**/*.key"
+
+git:
+  protected_branches:
+    - main
+    - master
+    - release
+  integration_branch: develop
+  agent_branch_prefix: "agent/"
+  allow_force_push: false
+  require_approval_for_protected_merge: true
+
+asset_governance:
+  immutable_states:
+    - APPROVED
+  require_approval_to_overwrite_approved: true
+  require_approval_to_delete_approved: true
+  require_sha256: true
+  preserve_history: true
+  allowed_states:
+    - CONCEPT
+    - IN_PROGRESS
+    - REVIEW
+    - APPROVED
+    - REJECTED
+    - DEPRECATED
+
+approval_required_actions:
+  - delete_approved_asset
+  - overwrite_approved_asset
+  - merge_protected_branch
+  - publish_release
+  - external_purchase
+  - change_credentials
+  - destructive_db_operation
+  - irreversible_architecture_change

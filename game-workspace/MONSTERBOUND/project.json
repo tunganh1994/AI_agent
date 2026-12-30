@@ -1,0 +1,17 @@
+{
+  "project_id": "MONSTERBOUND",
+  "name": "MONSTERBOUND",
+  "genre": "Creature Collection Action RPG",
+  "engine": "godot",
+  "engine_version": "4.x (planned)",
+  "status": "PRE_PRODUCTION",
+  "style_guide": {
+    "art_direction": "Stylized 2D/3D hybrid fantasy",
+    "palette_locked": false,
+    "watermark_policy": "forbidden"
+  },
+  "governance": {
+    "asset_immutability": true,
+    "require_qa_before_approval": true
+  }
+}
