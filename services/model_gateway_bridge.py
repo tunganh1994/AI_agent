@@ -10,6 +10,17 @@ if str(_GW_DIR.parent) not in sys.path:
     sys.path.insert(0, str(_GW_DIR.parent))
 
 from ngs_gateway.gateway import ModelGateway, ModelGatewayError, ModelResponse  # type: ignore  # noqa: E402
+from ngs_gateway.router import (  # type: ignore  # noqa: E402
+    CapabilityEvaluation,
+    CapabilityRegistry,
+    ModelEntry,
+    ModelRouter,
+    REQUIRED_CAPABILITIES,
+    ResourceScheduler,
+    RoutingDecision,
+    UnifiedModelRegistry,
+    normalize_capability,
+)
 from ngs_gateway.selector import (  # type: ignore  # noqa: E402
     HardwareSnapshot,
     ModelSelectionError,
@@ -19,12 +30,21 @@ from ngs_gateway.selector import (  # type: ignore  # noqa: E402
 )
 
 __all__ = [
+    "CapabilityEvaluation",
+    "CapabilityRegistry",
     "HardwareSnapshot",
+    "ModelEntry",
     "ModelGateway",
     "ModelGatewayError",
     "ModelResponse",
+    "ModelRouter",
     "ModelSelectionError",
     "ModelSelector",
+    "REQUIRED_CAPABILITIES",
+    "ResourceScheduler",
+    "RoutingDecision",
     "SelectionResult",
+    "UnifiedModelRegistry",
     "detect_hardware",
+    "normalize_capability",
 ]

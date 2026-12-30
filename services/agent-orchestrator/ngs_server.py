@@ -25,7 +25,7 @@ if str(_ORCH_DIR) not in sys.path:
 from memory.ngs_memory import AssetGovernanceError, MemoryStore, new_id  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
 from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
-from services.model_gateway_bridge import ModelSelectionError, ModelSelector  # noqa: E402
+from services.model_gateway_bridge import ModelRouter, ModelSelectionError, ModelSelector, UnifiedModelRegistry  # noqa: E402
 from services.ngs_config import redact_secrets  # noqa: E402
 
 STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
@@ -289,6 +289,22 @@ def create_handler(state: NGSAppState):
                                 "attempts": exc.attempts,
                             },
                         )
+                elif path == "/api/models/router":
+                    _asset_tools = REPO_ROOT / "tools" / "asset-tools"
+                    if str(_asset_tools) not in sys.path:
+                        sys.path.insert(0, str(_asset_tools))
+                    from ngs_graphics import GraphicsProviderRegistry  # noqa: E402
+
+                    ureg = UnifiedModelRegistry.from_config(graphics_registry=GraphicsProviderRegistry())
+                    router = ModelRouter(ureg)
+                    self._send_json(
+                        200,
+                        {
+                            "capabilities": router.capabilities.summary(),
+                            "models": ureg.list_all(),
+                            "scheduler": router.scheduler.state(),
+                        },
+                    )
                 elif path == "/api/tools":
                     self._send_json(200, {"tools": state.orchestrator.tools.list_tools()})
                 elif path == "/api/tool-invocations":
