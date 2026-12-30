@@ -21,7 +21,7 @@ Report Date: `2026-12-30`
 
 5. **TypeScript Scaffolds Incomplete**: `apps/api-server` and `apps/studio-ui` only contain `package.json` manifests; Node.js 20+ is not installed in this environment.
 6. **REST Polling Instead of SSE/WebSocket**: `studio_ui.html` refreshes on tab switch / button click rather than live SSE streaming.
-7. **Authentication Missing on Local REST API**: `ngs_server.py` binds to `127.0.0.1` with no auth middleware yet (intended strictly for local single-user use until auth is added).
+7. ~~Authentication Missing on Local REST API~~ — token login added; remaining limits are in [LIVE_PIPELINE_FIX_REPORT.md](LIVE_PIPELINE_FIX_REPORT.md).
 8. **Minimal Deterministic QA Checks**: `test.run` verifies non-empty content, minimum length, and absence of `sk-` keys, rather than full game logic/visual QA.
 9. **MCP Protocol Wire Transport**: `MCPToolRegistry` implements the registry/schema/permission/audit architecture in-process rather than over stdio/SSE MCP wire protocol.
 
