@@ -17,16 +17,17 @@ Branch: `fix/live-llm-pipeline` (not merged into `develop` or `main`)
 | `b8135a94cd6f489140f1b62d0bdb5362af686e14` | fix: read real PNG colours and reject damaged pixel data |
 | `0117fd78fe5c61c6299e1918ead166fcf577ffbf` | fix: honour .env in every entry script and report on-disk hashes |
 | `35fd583a65366858a3b30fd304f6563fb6f98340` | test: cover new-file aliases and make the lock test fail fast |
+| `4a375cedb045d5cef6697e2219b8247da2d0ef3d` | feat(graphics-g1): expose `asset.validate_directory` MCP tool and `verify_all_references` helper |
 
-## Test Results (Windows 11, Python 3.13, 60 tests, all passing)
+## Test Results (Windows 11, Python 3.13, 61 tests, all passing)
 
-Run on the last commit above. Command: `.\.venv\Scripts\python.exe -m unittest discover -s tests`
+Run after commit `4a375ce`. Command: `.\.venv\Scripts\python.exe -m unittest discover -s tests` (`Ran 61 tests in 41.515s — OK`).
 
 | Module | Tests |
 | --- | --- |
 | `test_entry_scripts` | 2 |
 | `test_graphics_foundation` | 4 |
-| `test_graphics_g1` | 8 |
+| `test_graphics_g1` | 9 |
 | `test_live_llm_pipeline` | 11 |
 | `test_ngs_platform` | 12 |
 | `test_run_concurrency` | 6 |
