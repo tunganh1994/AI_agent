@@ -46,7 +46,7 @@ The local implementation **exists and runs end-to-end**, with **11/11 automated 
 - NGS is formally structured around **6 layers** ([NGS_TARGET_ARCHITECTURE.md](../architecture/NGS_TARGET_ARCHITECTURE.md)): Studio Interface, Agent Intelligence & Orchestration, Model Intelligence, Tool Execution Runtime, Memory & Knowledge, Security & Governance.
 - **Phase 0 Acceptance**: **PASS** — see [PHASE_0_ACCEPTANCE_REVIEW.md](PHASE_0_ACCEPTANCE_REVIEW.md). `11/11` tests pass in `.venv`, default provider is `deterministic_local` (no remote AI required at startup), and `anthropic` / `gemini` / `local_inference` are explicitly flagged as unimplemented.
 - **Phase 1 Benchmark Prep**: **READY (no models downloaded)** — see [PHASE_1_BENCHMARK_PREPARATION.md](PHASE_1_BENCHMARK_PREPARATION.md).
-- **Hardware Reality**: Local laptop (`16 GB RAM`, `GTX 1650 4 GB VRAM`, `500 GB External SSD`) can run Tier-A (`1.5B–3B Q4_K_M`) and hybrid Tier-B (`7B Q4_K_M`) SLMs — **no models have been installed yet** pending the benchmark protocol.
+- **Hardware Reality**: Local laptop (`16 GB RAM`, `GTX 1650 4 GB VRAM`, `500 GB External SSD`) is targeted for evaluating Tier-A (`1.5B–3B Q4_K_M`) and hybrid Tier-B (`7B Q4_K_M`) SLMs — **actual runtime compatibility and performance are unverified pending Phase 1 benchmark results; no models have been installed yet**.
 - **Redesigned Roadmap**: See [NGS_ROADMAP.md](../roadmap/NGS_ROADMAP.md) (Phases 0–6).
 
 ## What Actually Works Right Now

@@ -40,11 +40,11 @@ powershell -ExecutionPolicy Bypass -File scripts\health_check.ps1
 powershell -ExecutionPolicy Bypass -File scripts\stop_ngs.ps1
 ```
 
-Actual Output (captured during Phase 0 Acceptance Review):
+Actual Output (updated `setup_environment.ps1` re-run safely; `start`/`health_check`/`stop` from Phase 0 Acceptance Review):
 ```text
 [NGS] Existing .venv found.
 [NGS] Verified PyYAML 6.0.4 | SQLite 3.50.4
-[NGS] NOTE: .env not found. Copy .env.example to .env and set NGS_MODEL_API_KEY to enable live LLM mode.
+[NGS] NOTE: .env not found (optional). Copy .env.example to .env only if enabling optional remote/cloud providers.
 [NGS] Setup complete. Run scripts\start_ngs.ps1 to start Studio UI at http://127.0.0.1:8787
 [NGS] Started successfully (PID 23360) -> http://127.0.0.1:8787 | status=ok
 === NGS LOCAL HEALTH CHECK ===
@@ -54,7 +54,6 @@ API Server  : OK (nexus-game-studio / python-3.13)
 Dashboard   : projects=1 runs=0 tasks=0 assets=0
 [NGS] Stopped process PID 23360.
 ```
-*(Note: `scripts/setup_environment.ps1` notice text was subsequently updated to reference optional provider credentials / `NGS_REMOTE_OPENAI_API_KEY`.)*
 
 ## 3. Vertical Slice CLI Smoke Test
 
