@@ -188,6 +188,14 @@ class TestForeignRequests(unittest.TestCase):
         self.assertEqual(self._status("GET", "/api/dashboard", {}), 200)
         self.assertEqual(self._status("POST", "/api/models/deterministic_local/health", {}), 200)
 
+    def test_rejected_requests_always_get_an_answer(self) -> None:
+        # Closing a socket with unread data makes Windows reset it, which loses the response at random.
+        body = {"token": "x" * 60000}
+        for _ in range(60):
+            self.assertEqual(self._send("POST", "/api/runs", {}, body)[0], 401)
+            self.assertEqual(self._send("POST", "/api/runs", {"Origin": "https://evil.example"}, body)[0], 403)
+            self.assertEqual(self._send("POST", "/api/login", {}, body)[0], 413)
+
     def test_api_requires_login(self) -> None:
         aid = self.store.create_approval(P, "general", "user", "t", "d")["approval_id"]
         decide, body = f"/api/approvals/{aid}/decide", {"decision": "APPROVED"}

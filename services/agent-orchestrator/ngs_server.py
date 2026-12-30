@@ -37,6 +37,7 @@ def _allowed_hostnames() -> set[str]:
 SESSION_COOKIE = "ngs_session"
 MIN_TOKEN_LENGTH = 16
 MAX_LOGIN_BODY = 4096
+MAX_DISCARDED_BODY = 1024 * 1024
 
 
 def load_or_create_token(path: Path) -> str:
@@ -69,6 +70,8 @@ class NGSAppState:
 
 def create_handler(state: NGSAppState):
     class NGSRequestHandler(BaseHTTPRequestHandler):
+        timeout = 30  # seconds a client may stall while sending a request
+
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             # Keep stdout clean for structured logs / tests
             return
@@ -83,6 +86,22 @@ def create_handler(state: NGSAppState):
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(raw)
+
+        def _refuse(self, status: int, payload: dict[str, Any]) -> None:
+            """Answer without using the body, but read it first: closing with unread data resets the connection."""
+            remaining = min(self._content_length(), MAX_DISCARDED_BODY)
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            self._send_json(status, payload)
+
+        def _content_length(self) -> int:
+            try:
+                return max(0, int(self.headers.get("Content-Length", "0")))
+            except ValueError:
+                return 0
 
         def _reject_foreign_request(self) -> bool:
             """Block other websites from using the user's browser to reach this unauthenticated API.
@@ -102,7 +121,7 @@ def create_handler(state: NGSAppState):
                 error = "Cross-origin requests are not allowed."
             else:
                 return False
-            self._send_json(403, {"error": error, "code": "FOREIGN_REQUEST"})
+            self._refuse(403, {"error": error, "code": "FOREIGN_REQUEST"})
             return True
 
         def _is_authenticated(self) -> bool:
@@ -118,12 +137,12 @@ def create_handler(state: NGSAppState):
         def _reject_unauthenticated(self) -> bool:
             if self._is_authenticated():
                 return False
-            self._send_json(401, {"error": "Login required.", "code": "AUTH_REQUIRED"})
+            self._refuse(401, {"error": "Login required.", "code": "AUTH_REQUIRED"})
             return True
 
         def _login(self) -> None:
-            if int(self.headers.get("Content-Length", "0")) > MAX_LOGIN_BODY:
-                self._send_json(413, {"error": "Request too large."})
+            if self._content_length() > MAX_LOGIN_BODY:
+                self._refuse(413, {"error": "Request too large."})
                 return
             token = str(self._read_json().get("token", "")).strip()
             if not hmac.compare_digest(token.encode(), state.auth_token.encode()):
@@ -133,7 +152,7 @@ def create_handler(state: NGSAppState):
             self._send_json(200, {"status": "ok"}, {"Set-Cookie": cookie})
 
         def _read_json(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = self._content_length()
             if length <= 0:
                 return {}
             body = self.rfile.read(length).decode("utf-8")
