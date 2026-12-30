@@ -351,7 +351,7 @@ class MCPToolRegistry:
     def _tool_fs_read(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         target = resolve_safe_path(args["path"], root=ctx["repo_root"])
         content = target.read_text(encoding="utf-8")
-        return {"path": str(target.relative_to(ctx["repo_root"]).as_posix()), "content": content, "sha256": sha256_text(content)}
+        return {"path": str(target.relative_to(ctx["repo_root"]).as_posix()), "content": content, "sha256": sha256_file(target)}
 
     def _tool_fs_write(self, args: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         target = resolve_safe_path(args["path"], root=ctx["repo_root"], require_write_whitelist=True)
@@ -360,7 +360,7 @@ class MCPToolRegistry:
                 raise AssetGovernanceError(f"File belongs to APPROVED asset '{asset['asset_id']}' and cannot be overwritten.")
         content = str(args.get("content", ""))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_text(content, encoding="utf-8", newline="")  # keep bytes as hashed; no CRLF translation
         return {
             "path": str(target.relative_to(ctx["repo_root"]).as_posix()),
             "sha256": sha256_text(content),

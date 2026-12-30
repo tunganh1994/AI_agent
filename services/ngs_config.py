@@ -27,6 +27,11 @@ def load_dotenv_file(env_path: Path | None = None) -> None:
             os.environ[key] = value
 
 
+def resolve_db_path() -> Path:
+    """Database path from NGS_DB_PATH; relative paths are based on the repository, not the current directory."""
+    return REPO_ROOT / (os.environ.get("NGS_DB_PATH") or "data/ngs_studio.sqlite3")
+
+
 def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle)

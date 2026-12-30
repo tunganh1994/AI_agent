@@ -120,6 +120,14 @@ class TestAssetGovernance(unittest.TestCase):
                 self.tools.invoke("gameplay_developer", "fs.write", {"path": path, "content": "x"})
         self.assertFalse((self.root / "data").exists())
 
+    def test_reported_sha_matches_file_on_disk(self) -> None:
+        path = self.root / "game-workspace/lines.md"
+        for content in ("a\nb\n", "a\r\nb\r\n"):
+            out = self.tools.invoke("gameplay_developer", "fs.write", {"path": "game-workspace/lines.md", "content": content})
+            self.assertEqual(path.read_bytes(), content.encode())
+            read = self.tools.invoke("gameplay_developer", "fs.read", {"path": "game-workspace/lines.md"})
+            self.assertEqual({out["sha256"], read["sha256"]}, {sha256_file(path)})
+
     def test_file_tools_cannot_read_login_token_or_env(self) -> None:
         (self.root / "data").mkdir()
         (self.root / "data/auth_token").write_text("secret-token-value")

@@ -23,7 +23,7 @@ if str(_ORCH_DIR) not in sys.path:
 from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
 from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
-from services.ngs_config import load_dotenv_file, redact_secrets  # noqa: E402
+from services.ngs_config import redact_secrets  # noqa: E402
 
 STUDIO_HTML_PATH = _ORCH_DIR / "studio_ui.html"
 
@@ -58,9 +58,8 @@ def load_or_create_token(path: Path) -> str:
 
 class NGSAppState:
     def __init__(self, db_path: str | Path | None = None, repo_root: Path | None = None) -> None:
-        load_dotenv_file()
         self.repo_root = (repo_root or REPO_ROOT).resolve()
-        resolved_db = db_path or os.environ.get("NGS_DB_PATH") or (self.repo_root / "data" / "ngs_studio.sqlite3")
+        resolved_db = db_path or (self.repo_root / "data" / "ngs_studio.sqlite3")
         self.store = MemoryStore(resolved_db)
         self.auth_token = load_or_create_token(self.repo_root / "data" / "auth_token")
         # The browser holds this derived value, never the token itself; rotating the token ends every session.
