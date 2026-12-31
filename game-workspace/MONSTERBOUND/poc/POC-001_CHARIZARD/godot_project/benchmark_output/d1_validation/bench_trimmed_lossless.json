@@ -1,0 +1,16 @@
+{
+  "animations_loaded": [
+    "attack",
+    "hit",
+    "idle",
+    "ko",
+    "wing_flap"
+  ],
+  "avg_fps": 73.3,
+  "max_draw_calls": 12,
+  "mode": "trimmed_lossless",
+  "resource": "res://resources/charizard_atlas_trimmed_lossless.tres",
+  "screenshot": "bench_trimmed_lossless.png",
+  "texture_mem_mb": 52.16,
+  "video_mem_mb": 132.26
+}

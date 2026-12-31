@@ -1,0 +1,16 @@
+{
+  "animations_loaded": [
+    "attack",
+    "hit",
+    "idle",
+    "ko",
+    "wing_flap"
+  ],
+  "avg_fps": 88.0,
+  "max_draw_calls": 12,
+  "mode": "baseline",
+  "resource": "res://resources/charizard_multi_anim_frames.tres",
+  "screenshot": "bench_baseline.png",
+  "texture_mem_mb": 63.28,
+  "video_mem_mb": 95.38
+}

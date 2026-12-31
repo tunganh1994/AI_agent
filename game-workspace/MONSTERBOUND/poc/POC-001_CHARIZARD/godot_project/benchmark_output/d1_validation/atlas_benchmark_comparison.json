@@ -1,0 +1,58 @@
+{
+  "baseline": {
+    "animations_loaded": [
+      "attack",
+      "hit",
+      "idle",
+      "ko",
+      "wing_flap"
+    ],
+    "avg_fps": 88.0,
+    "max_draw_calls": 12,
+    "mode": "baseline",
+    "resource": "res://resources/charizard_multi_anim_frames.tres",
+    "screenshot": "bench_baseline.png",
+    "texture_mem_mb": 63.28,
+    "video_mem_mb": 95.38
+  },
+  "trimmed_lossless": {
+    "animations_loaded": [
+      "attack",
+      "hit",
+      "idle",
+      "ko",
+      "wing_flap"
+    ],
+    "avg_fps": 73.3,
+    "max_draw_calls": 12,
+    "mode": "trimmed_lossless",
+    "resource": "res://resources/charizard_atlas_trimmed_lossless.tres",
+    "screenshot": "bench_trimmed_lossless.png",
+    "texture_mem_mb": 52.16,
+    "video_mem_mb": 132.26,
+    "texture_mem_reduction_pct": 17.57,
+    "sprite_psnr_db_vs_baseline": 68.19,
+    "sprite_mae_rgb_vs_baseline": 0.006,
+    "sprite_max_diff_rgb": 30.0
+  },
+  "trimmed_vram": {
+    "animations_loaded": [
+      "attack",
+      "hit",
+      "idle",
+      "ko",
+      "wing_flap"
+    ],
+    "avg_fps": 78.0,
+    "max_draw_calls": 12,
+    "mode": "trimmed_vram",
+    "resource": "res://resources/charizard_atlas_trimmed_vram.tres",
+    "screenshot": "bench_trimmed_vram.png",
+    "texture_mem_mb": 17.0,
+    "video_mem_mb": 97.1,
+    "texture_mem_reduction_pct": 73.14,
+    "sprite_psnr_db_vs_baseline": 45.55,
+    "sprite_mae_rgb_vs_baseline": 0.348,
+    "sprite_max_diff_rgb": 59.0
+  }
+}

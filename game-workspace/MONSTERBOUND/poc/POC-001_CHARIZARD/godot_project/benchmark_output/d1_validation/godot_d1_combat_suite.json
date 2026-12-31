@@ -1,0 +1,230 @@
+{
+  "all_d1_combat_tests_pass": true,
+  "f05_preempt_race_pass": true,
+  "godot_version": "4.8-stable (official)",
+  "interrupt_matrix": [
+    {
+      "actual_interrupt_frame": 0,
+      "anim_after_hit": "hit",
+      "expected_release_count": 0,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 0,
+      "state_after_hit": "HIT",
+      "target_frame": 0
+    },
+    {
+      "actual_interrupt_frame": 1,
+      "anim_after_hit": "hit",
+      "expected_release_count": 0,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 0,
+      "state_after_hit": "HIT",
+      "target_frame": 1
+    },
+    {
+      "actual_interrupt_frame": 2,
+      "anim_after_hit": "hit",
+      "expected_release_count": 0,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 0,
+      "state_after_hit": "HIT",
+      "target_frame": 2
+    },
+    {
+      "actual_interrupt_frame": 3,
+      "anim_after_hit": "hit",
+      "expected_release_count": 0,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 0,
+      "state_after_hit": "HIT",
+      "target_frame": 3
+    },
+    {
+      "actual_interrupt_frame": 4,
+      "anim_after_hit": "hit",
+      "expected_release_count": 0,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 0,
+      "state_after_hit": "HIT",
+      "target_frame": 4
+    },
+    {
+      "actual_interrupt_frame": 5,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 5
+    },
+    {
+      "actual_interrupt_frame": 6,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 6
+    },
+    {
+      "actual_interrupt_frame": 7,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 7
+    },
+    {
+      "actual_interrupt_frame": 8,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 8
+    },
+    {
+      "actual_interrupt_frame": 9,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 9
+    },
+    {
+      "actual_interrupt_frame": 10,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 10
+    },
+    {
+      "actual_interrupt_frame": 11,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 11
+    },
+    {
+      "actual_interrupt_frame": 12,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 12
+    },
+    {
+      "actual_interrupt_frame": 13,
+      "anim_after_hit": "hit",
+      "expected_release_count": 1,
+      "pass": true,
+      "recovered_to_idle": true,
+      "release_fired_count": 1,
+      "state_after_hit": "HIT",
+      "target_frame": 13
+    }
+  ],
+  "interrupt_matrix_all_14_frames_pass": true,
+  "multi_hitbox_tests": [
+    {
+      "colliders_spawned": 2,
+      "expected_hp": 70,
+      "hits_applied": 1,
+      "hp_after": 70,
+      "name": "multi_collider_same_attack_id",
+      "pass": true,
+      "shared_attack_id": 500
+    },
+    {
+      "expected_hp": 40,
+      "hits_applied": 3,
+      "hp_after": 40,
+      "name": "multi_projectile_distinct_ids_same_tick",
+      "pass": true,
+      "projectiles_spawned": 3
+    },
+    {
+      "hits_applied_before_ko": 2,
+      "hp_after": 0,
+      "hurtbox_monitorable": false,
+      "initial_hp": 40,
+      "ko_triggers": 1,
+      "name": "simultaneous_lethal_overkill_same_tick",
+      "pass": true,
+      "projectiles_spawned": 3,
+      "state_after": "KO"
+    },
+    {
+      "anim_after": "ko",
+      "frame_after": 11,
+      "hp_after": 0,
+      "name": "post_ko_disabled_hurtbox_immutability",
+      "pass": true,
+      "post_ko_area_entries": 0,
+      "state_after": "KO"
+    }
+  ],
+  "ownership_audit": {
+    "animated_sprite_count": 1,
+    "animations_verified_in_scene": [
+      {
+        "animated_sprite_count_while_playing": 1,
+        "frame_count": 12,
+        "loop": true,
+        "name": "idle"
+      },
+      {
+        "animated_sprite_count_while_playing": 1,
+        "frame_count": 12,
+        "loop": true,
+        "name": "wing_flap"
+      },
+      {
+        "animated_sprite_count_while_playing": 1,
+        "frame_count": 14,
+        "loop": false,
+        "name": "attack"
+      },
+      {
+        "animated_sprite_count_while_playing": 1,
+        "frame_count": 8,
+        "loop": false,
+        "name": "hit"
+      },
+      {
+        "animated_sprite_count_while_playing": 1,
+        "frame_count": 12,
+        "loop": false,
+        "name": "ko"
+      }
+    ],
+    "sprite_modulate_rgba": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sprite_visible": true
+  },
+  "video_adapter_name": "NVIDIA GeForce GTX 1650"
+}

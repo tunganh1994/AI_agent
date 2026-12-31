@@ -1,0 +1,16 @@
+{
+  "animations_loaded": [
+    "attack",
+    "hit",
+    "idle",
+    "ko",
+    "wing_flap"
+  ],
+  "avg_fps": 78.0,
+  "max_draw_calls": 12,
+  "mode": "trimmed_vram",
+  "resource": "res://resources/charizard_atlas_trimmed_vram.tres",
+  "screenshot": "bench_trimmed_vram.png",
+  "texture_mem_mb": 17.0,
+  "video_mem_mb": 97.1
+}
