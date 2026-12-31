@@ -1,0 +1,215 @@
+{
+  "animation_count": 5,
+  "animations_in_spriteframes": [
+    "attack",
+    "hit",
+    "idle",
+    "ko",
+    "wing_flap"
+  ],
+  "area2d_collisions_total": 3,
+  "avg_fps": 108.3,
+  "collision_architecture": "Area2D + CollisionShape2D (native area_entered signal, single-hit guard)",
+  "event_log": [
+    {
+      "animation": "idle",
+      "attack_id": 1,
+      "damage": 40,
+      "elapsed_ms": 3,
+      "event": "enemy_hitbox_spawned",
+      "frame": 4,
+      "hp": 100,
+      "state": "IDLE"
+    },
+    {
+      "animation": "idle",
+      "attack_id": 1,
+      "collision_method": "Area2D.area_entered",
+      "damage": 40,
+      "elapsed_ms": 351,
+      "event": "area2d_hurtbox_hit",
+      "frame": 8,
+      "hp": 60,
+      "is_fatal": false,
+      "remaining_hp": 60,
+      "state": "IDLE"
+    },
+    {
+      "animation": "hit",
+      "attack_id": 1,
+      "elapsed_ms": 351,
+      "event": "hit_reaction_started",
+      "frame": 0,
+      "hp": 60,
+      "state": "HIT"
+    },
+    {
+      "animation": "idle",
+      "elapsed_ms": 1017,
+      "event": "hit_recovered_to_idle",
+      "frame": 0,
+      "hp": 60,
+      "state": "IDLE"
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 1166,
+      "event": "attack_started_for_interrupt_test",
+      "frame": 0,
+      "hp": 60,
+      "state": "ATTACK"
+    },
+    {
+      "animation": "attack",
+      "attack_id": 2,
+      "damage": 35,
+      "elapsed_ms": 1167,
+      "event": "enemy_hitbox_spawned",
+      "frame": 0,
+      "hp": 60,
+      "state": "ATTACK"
+    },
+    {
+      "animation": "attack",
+      "attack_id": 2,
+      "collision_method": "Area2D.area_entered",
+      "elapsed_ms": 1434,
+      "event": "attack_interrupted_by_area2d_hit",
+      "frame": 4,
+      "hp": 60,
+      "interrupted_at_frame": 4,
+      "state": "ATTACK"
+    },
+    {
+      "animation": "attack",
+      "attack_id": 2,
+      "collision_method": "Area2D.area_entered",
+      "damage": 35,
+      "elapsed_ms": 1434,
+      "event": "area2d_hurtbox_hit",
+      "frame": 4,
+      "hp": 25,
+      "is_fatal": false,
+      "remaining_hp": 25,
+      "state": "ATTACK"
+    },
+    {
+      "animation": "hit",
+      "attack_id": 2,
+      "elapsed_ms": 1434,
+      "event": "hit_reaction_started",
+      "frame": 0,
+      "hp": 25,
+      "state": "HIT"
+    },
+    {
+      "animation": "idle",
+      "elapsed_ms": 2102,
+      "event": "hit_recovered_to_idle",
+      "frame": 0,
+      "hp": 25,
+      "state": "IDLE"
+    },
+    {
+      "animation": "idle",
+      "attack_id": 3,
+      "damage": 40,
+      "elapsed_ms": 2194,
+      "event": "enemy_hitbox_spawned",
+      "frame": 1,
+      "hp": 25,
+      "state": "IDLE"
+    },
+    {
+      "animation": "idle",
+      "attack_id": 3,
+      "collision_method": "Area2D.area_entered",
+      "damage": 40,
+      "elapsed_ms": 2536,
+      "event": "area2d_hurtbox_hit",
+      "frame": 5,
+      "hp": 0,
+      "is_fatal": true,
+      "remaining_hp": 0,
+      "state": "IDLE"
+    },
+    {
+      "animation": "ko",
+      "elapsed_ms": 2536,
+      "event": "ko_started",
+      "final_attack_id": 3,
+      "frame": 0,
+      "hp": 0,
+      "state": "KO"
+    },
+    {
+      "animation": "ko",
+      "elapsed_ms": 3194,
+      "event": "ko_ground_impact",
+      "frame": 8,
+      "hp": 0,
+      "state": "KO"
+    },
+    {
+      "animation": "ko",
+      "elapsed_ms": 3527,
+      "event": "ko_complete_holding_f11",
+      "frame": 11,
+      "hp": 0,
+      "state": "KO"
+    },
+    {
+      "animation": "ko",
+      "attack_id": 4,
+      "damage": 50,
+      "elapsed_ms": 3636,
+      "event": "enemy_hitbox_spawned",
+      "frame": 11,
+      "hp": 0,
+      "state": "KO"
+    }
+  ],
+  "final_hp": 0,
+  "final_state": "KO",
+  "godot_version": "4.8-stable (official)",
+  "hit_frame_count": 8,
+  "hit_loop": false,
+  "ko_frame_count": 12,
+  "ko_loop": false,
+  "max_draw_calls": 11,
+  "observed_hit_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "observed_ko_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "stage1_hit_and_recovered_idle": true,
+  "stage2_attack_interrupted": true,
+  "stage2_interrupted_at_attack_frame": 4,
+  "stage2_pending_release_cancelled": true,
+  "stage3_hurtbox_disabled_on_ko": true,
+  "stage3_ko_completed_holding_f11": true,
+  "stage3_ko_ground_impact_fired": true,
+  "stage4_post_ko_hits_received": 0,
+  "texture_mem_mb": 63.47,
+  "video_adapter_name": "NVIDIA GeForce GTX 1650",
+  "video_mem_mb": 100.07
+}
