@@ -20,9 +20,9 @@
     11
   ],
   "single_wing_flap_draws_max": 3,
-  "single_wing_flap_fps_avg": 121.2,
+  "single_wing_flap_fps_avg": 105.3,
   "stress_25_wing_flap_draws_max": 3,
-  "stress_25_wing_flap_fps_avg": 93.0,
+  "stress_25_wing_flap_fps_avg": 94.0,
   "texture_mem_mb": 29.28,
   "video_adapter_name": "NVIDIA GeForce GTX 1650",
   "video_mem_mb": 60.38,

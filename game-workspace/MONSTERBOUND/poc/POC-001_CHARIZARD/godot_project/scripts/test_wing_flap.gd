@@ -133,8 +133,8 @@ func _run_benchmark() -> void:
 	await _wait_frames(3)
 	await _capture(out_dir, "01_wingflap_f03_high_grass.png")
 
-	spr.frame = 6
-	_hud.text = "Godot 4.8 Tier B Wing Flap | F06 POWER DOWNSTROKE | FPS: %.0f | Draws: %d | BG: grass" % [single_fps, draws_max]
+	spr.frame = 5
+	_hud.text = "Godot 4.8 Wing Flap V3 | F05 AIR BILLOW DOWNSTROKE | FPS: %.0f | Draws: %d | BG: grass" % [single_fps, draws_max]
 	await _wait_frames(3)
 	await _capture(out_dir, "02_wingflap_f06_low_grass.png")
 
@@ -153,7 +153,7 @@ func _run_benchmark() -> void:
 	_instances[1].frame = 6
 	var dual_draws: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var dual_tmem: float = float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / 1048576.0
-	_hud.text = "Same V8 Asset — LEFT: Idle V3 | RIGHT: Wing Flap V2 | Draws: %d | TexMem: %.1f MB" % [dual_draws, dual_tmem]
+	_hud.text = "Same V8 Asset — LEFT: Idle V3 | RIGHT: Wing Flap V3 (Aero Billow) | Draws: %d | TexMem: %.1f MB" % [dual_draws, dual_tmem]
 	await _wait_frames(3)
 	await _capture(out_dir, "04_dual_idle_vs_wingflap.png")
 
