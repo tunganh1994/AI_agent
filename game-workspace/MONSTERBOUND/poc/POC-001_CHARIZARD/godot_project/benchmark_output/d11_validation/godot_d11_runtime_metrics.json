@@ -1,0 +1,76 @@
+{
+  "all5_shared_atlas_batched_draws": 3,
+  "all5_shared_atlas_texture_mem_mb": 17.06,
+  "charizard_anim_when_projectile_hit_target": "hit",
+  "charizard_frame_when_projectile_hit_target": 4,
+  "charizard_hp_after_interrupt": 70,
+  "charizard_recovered_to_idle": true,
+  "d11_runtime_all_pass": true,
+  "dummy_hp_after_projectile_hit": 65,
+  "event_log": [
+    {
+      "anim": "attack",
+      "char_hp": 100,
+      "dummy_hp": 100,
+      "elapsed_ms": 0,
+      "event": "attack_started",
+      "frame": 0,
+      "state": "ATTACK"
+    },
+    {
+      "anim": "attack",
+      "char_hp": 100,
+      "dummy_hp": 100,
+      "elapsed_ms": 409,
+      "event": "f05_attack_release_emitted",
+      "frame": 5,
+      "state": "ATTACK"
+    },
+    {
+      "anim": "attack",
+      "char_hp": 100,
+      "dummy_hp": 100,
+      "elapsed_ms": 409,
+      "event": "independent_projectile_spawned",
+      "frame": 5,
+      "owner": "Arena (decoupled from Charizard)",
+      "state": "ATTACK"
+    },
+    {
+      "anim": "hit",
+      "char_hp": 70,
+      "dummy_hp": 100,
+      "elapsed_ms": 442,
+      "event": "charizard_interrupted_at_f05_post_release",
+      "frame": 0,
+      "projectile_still_alive": true,
+      "state": "HIT"
+    },
+    {
+      "anim": "hit",
+      "char_hp": 70,
+      "charizard_anim_during_hit": "hit",
+      "charizard_frame_during_hit": 4,
+      "dummy_hp": 65,
+      "elapsed_ms": 833,
+      "event": "independent_projectile_hit_dummy",
+      "frame": 4,
+      "state": "HIT"
+    },
+    {
+      "anim": "idle",
+      "char_hp": 70,
+      "dummy_hp": 65,
+      "elapsed_ms": 1116,
+      "event": "charizard_hit_recovered_to_idle",
+      "frame": 0,
+      "state": "IDLE"
+    }
+  ],
+  "f05_release_fired": true,
+  "godot_version": "4.8-stable (official)",
+  "interrupted_at_f05_post_release": true,
+  "projectile_hit_target_via_area2d": true,
+  "projectile_survived_interrupt": true,
+  "video_adapter_name": "NVIDIA GeForce GTX 1650"
+}

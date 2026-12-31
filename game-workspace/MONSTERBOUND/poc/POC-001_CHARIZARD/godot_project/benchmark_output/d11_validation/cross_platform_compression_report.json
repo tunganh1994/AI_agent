@@ -1,0 +1,108 @@
+{
+  "godot_version": "4.8-stable (official)",
+  "atlas_dimensions": [
+    4000,
+    3036
+  ],
+  "untrimmed_58f_rgba8_mb": 58.0,
+  "trimmed_lossless_rgba8_mb": 46.33,
+  "note_astc_8x8": "Godot 4.8 Image.compress(COMPRESS_ASTC, COMPRESS_SOURCE_SRGB, ASTC_FORMAT_8x8) on 4000x3036 (height 3036 not divisible by 8) resolved to FORMAT_ASTC_4x4 (enum 35, 11.58 MB). Only verified distinct formats (Lossless, BC7, ASTC 4x4, ETC2 RGBA8) are reported in the comparison table.",
+  "note_hardware_honesty": "Encoded and decompressed using Godot 4.8 native GPU texture encoders on Windows desktop (GTX 1650). Mobile ASTC/ETC2 VRAM sizes and decoded pixel quality are exact; on-device Android/iOS frame timing still requires physical mobile hardware testing.",
+  "cross_platform_formats": [
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compressed_bytes": 48576000,
+      "decoded_png": "decoded_lossless_ref.png",
+      "encode_time_ms": 0,
+      "godot_format": 5,
+      "gpu_vram_mb": 46.33,
+      "id": "lossless_rgba8",
+      "label": "Lossless RGBA8 (Reference)",
+      "reduction_vs_untrimmed_60_8mb_pct": 20.0,
+      "target_platform": "Uncompressed Reference",
+      "rgb_psnr_db": 99.99,
+      "rgb_mae": 0.0,
+      "alpha_edge_mae": 0.0,
+      "alpha_edge_max_err": 0.0,
+      "alpha_edge_rgb_psnr_db": 99.99
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_bc7_bptc.png",
+      "decompress_err": 0,
+      "encode_time_ms": 2692,
+      "godot_format_enum": 22,
+      "gpu_vram_mb": 11.58,
+      "id": "bc7_bptc",
+      "label": "BC7 / BPTC (Desktop)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03,
+      "rgb_psnr_db": 35.05,
+      "rgb_mae": 1.853,
+      "alpha_edge_mae": 3.605,
+      "alpha_edge_max_err": 46.0,
+      "alpha_edge_rgb_psnr_db": 27.73
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_astc_4x4.png",
+      "decompress_err": 0,
+      "encode_time_ms": 13392,
+      "godot_format_enum": 35,
+      "gpu_vram_mb": 11.58,
+      "id": "astc_4x4",
+      "label": "ASTC 4x4 (Mobile HQ)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03,
+      "rgb_psnr_db": 38.16,
+      "rgb_mae": 1.486,
+      "alpha_edge_mae": 3.275,
+      "alpha_edge_max_err": 92.0,
+      "alpha_edge_rgb_psnr_db": 32.27
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_etc2_rgba.png",
+      "decompress_err": 0,
+      "encode_time_ms": 190,
+      "godot_format_enum": 31,
+      "gpu_vram_mb": 11.58,
+      "id": "etc2_rgba",
+      "label": "ETC2 RGBA8 (Legacy Android)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03,
+      "rgb_psnr_db": 29.35,
+      "rgb_mae": 4.266,
+      "alpha_edge_mae": 2.976,
+      "alpha_edge_max_err": 29.0,
+      "alpha_edge_rgb_psnr_db": 26.61
+    }
+  ],
+  "pivot_and_gutter_58f_audit": {
+    "frames_verified": 58,
+    "animations_verified": 5,
+    "max_pivot_drift_x_px": 0.0,
+    "max_pivot_drift_y_px": 0.0,
+    "max_lossless_reconstruction_diff_rgba": 0,
+    "gutter_bleed_pixels_across_all_58_cells": 0,
+    "all_58_frames_exact_pivot_and_zero_bleed": true
+  }
+}

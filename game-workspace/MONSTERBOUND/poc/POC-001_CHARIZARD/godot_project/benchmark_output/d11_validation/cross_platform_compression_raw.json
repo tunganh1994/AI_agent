@@ -1,0 +1,95 @@
+{
+  "atlas_dimensions": [
+    4000,
+    3036
+  ],
+  "formats": [
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compressed_bytes": 48576000,
+      "decoded_png": "decoded_lossless_ref.png",
+      "encode_time_ms": 0,
+      "godot_format": 5,
+      "gpu_vram_mb": 46.33,
+      "id": "lossless_rgba8",
+      "label": "Lossless RGBA8 (Reference)",
+      "reduction_vs_untrimmed_60_8mb_pct": 20.0,
+      "target_platform": "Uncompressed Reference"
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_bc7_bptc.png",
+      "decompress_err": 0,
+      "encode_time_ms": 2692,
+      "godot_format_enum": 22,
+      "gpu_vram_mb": 11.58,
+      "id": "bc7_bptc",
+      "label": "BC7 / BPTC (Desktop)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_astc_4x4.png",
+      "decompress_err": 0,
+      "encode_time_ms": 13392,
+      "godot_format_enum": 35,
+      "gpu_vram_mb": 11.58,
+      "id": "astc_4x4",
+      "label": "ASTC 4x4 (Mobile HQ)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_astc_8x8.png",
+      "decompress_err": 0,
+      "encode_time_ms": 13053,
+      "godot_format_enum": 35,
+      "gpu_vram_mb": 11.58,
+      "id": "astc_8x8",
+      "label": "ASTC 8x8 (Mobile Compact)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03
+    },
+    {
+      "atlas_size": [
+        4000,
+        3036
+      ],
+      "compress_err": 0,
+      "compressed_bytes": 12144000,
+      "decoded_png": "decoded_etc2_rgba.png",
+      "decompress_err": 0,
+      "encode_time_ms": 190,
+      "godot_format_enum": 31,
+      "gpu_vram_mb": 11.58,
+      "id": "etc2_rgba",
+      "label": "ETC2 RGBA8 (Legacy Android)",
+      "reduction_vs_trimmed_lossless_pct": 75.0,
+      "reduction_vs_untrimmed_60_8mb_pct": 80.03
+    }
+  ],
+  "godot_version": "4.8-stable (official)",
+  "note_hardware_honesty": "Encoded and decompressed using Godot 4.8 native GPU texture encoders on Windows desktop (GTX 1650). Mobile ASTC/ETC2 VRAM sizes and decoded pixel quality are exact; on-device Android/iOS frame timing still requires physical mobile hardware testing.",
+  "trimmed_lossless_rgba8_mb": 46.33,
+  "untrimmed_58f_rgba8_mb": 58.0
+}
