@@ -1,9 +1,44 @@
 # Test Report — NEXUS GAME STUDIO
 
-Report Date: `2026-12-30`
+Report Date: `2026-12-31`
+Branch: `fix/live-llm-pipeline`
 Python Binary: `.venv\Scripts\python.exe` (`Python 3.13.17`)
 
-## 1. Automated Test Suite (Phase 0 Acceptance in `.venv`)
+## 0. Latest Full Test Suite (`fix/live-llm-pipeline` at `4a375ce`)
+
+Command:
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
+Actual Output:
+```text
+.............................................................
+----------------------------------------------------------------------
+Ran 61 tests in 41.515s
+
+OK
+```
+
+Breakdown:
+- `test_entry_scripts`: 2
+- `test_graphics_foundation`: 4
+- `test_graphics_g1`: 9 (includes new `asset.validate_directory` MCP tool & `verify_all_references()` tests)
+- `test_live_llm_pipeline`: 11
+- `test_ngs_platform`: 12
+- `test_run_concurrency`: 6
+- `test_security_governance`: 17
+
+Targeted check (`.\.venv\Scripts\python.exe -m unittest tests/test_graphics_g1.py -v`):
+```text
+Ran 9 tests in 0.706s
+
+OK
+```
+
+*(Baseline run before commit `4a375ce`: `Ran 60 tests in 41.703s — OK`.)*
+
+## 1. Historical Automated Test Suite (Phase 0 Acceptance in `.venv`)
 
 Command:
 ```powershell

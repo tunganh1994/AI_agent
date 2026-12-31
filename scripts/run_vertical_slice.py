@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
+from services.ngs_config import load_dotenv_file, resolve_db_path  # noqa: E402
 
 
 def main() -> None:
@@ -21,6 +22,7 @@ def main() -> None:
     parser.add_argument("--request", default="Design creature capture stamina and recovery system")
     parser.add_argument("--temp-db", action="store_true", help="Use temporary SQLite DB and workspace (for CI smoke tests).")
     args = parser.parse_args()
+    load_dotenv_file()
 
     if args.temp_db:
         with tempfile.TemporaryDirectory() as tmp:
@@ -31,7 +33,7 @@ def main() -> None:
             result = orch.run_vertical_slice(args.project, args.request)
             store.close()
     else:
-        store = MemoryStore(ROOT / "data" / "ngs_studio.sqlite3")
+        store = MemoryStore(resolve_db_path())
         orch = AgentOrchestrator(store=store, repo_root=ROOT)
         result = orch.run_vertical_slice(args.project, args.request)
         store.close()
@@ -42,6 +44,7 @@ def main() -> None:
                 "run_id": result["run"]["run_id"],
                 "status": result["run"]["status"],
                 "qa_passed": result["qa_passed"],
+                "execution_mode": result["execution_mode"],
                 "tasks": len(result["tasks"]),
                 "executions": len(result["executions"]),
                 "artifacts": len(result["artifacts"]),

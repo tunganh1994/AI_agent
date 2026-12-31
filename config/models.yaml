@@ -29,14 +29,21 @@ providers:
 
   local_inference:
     type: local_openai_compatible
-    adapter_status: planned_not_implemented
+    adapter_status: implemented_adapter
     base_url_env: NGS_LOCAL_INFERENCE_URL
-    default_base_url: ""
+    default_base_url: "http://127.0.0.1:8080/v1"  # llama-server default port
     api_key_env: ""
-    timeout_seconds: 60
-    max_retries: 1
+    timeout_seconds: 300
+    max_retries: 0  # the orchestrator already retries each agent step
+    max_output_tokens: 2048
     verified_status: "benchmark_pending"
-    models: {}
+    models:
+      # llama-server answers with whichever GGUF it was started with, whatever name is sent.
+      local-default:
+        capabilities: [chat, reasoning, coding, fast]
+        tier: balanced
+        input_cost_per_1k: 0.0
+        output_cost_per_1k: 0.0
 
   optional_remote_openai_compatible:
     type: openai_compatible
@@ -115,3 +122,64 @@ providers:
         tier: fast
         input_cost_per_1k: 0.0003
         output_cost_per_1k: 0.0012
+
+# Local GGUF model selection registry (ordered: primary first, smaller Q4 fallback next).
+# Replace or reorder candidates here without changing any Agent Orchestration code.
+local_model_registry:
+  models_dir_env: NGS_MODELS_DIR
+  default_models_dir: "D:/NexusGameStudio/Active/Models"
+  benchmark_history_path: "data/model_benchmarks.json"
+  candidates:
+    - id: qwen2.5-coder-3b-instruct-q4_k_m
+      priority: 1
+      role: primary
+      repo: "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF"
+      filename: "qwen2.5-coder-3b-instruct-q4_k_m.gguf"
+      quantization: "Q4_K_M"
+      license: "qwen-research"
+      source_url: "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/qwen2.5-coder-3b-instruct-q4_k_m.gguf"
+      sha256: "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
+      file_size_mb: 2007.42
+      min_free_vram_mb: 2500
+      min_free_ram_mb: 3500
+      capabilities: [chat, coding, reasoning, fast]
+      workloads: [coding, agent_planning, structured_json, helper_fast]
+      quality_tier: balanced
+      n_gpu_layers: 99
+      context_size: 4096
+
+    - id: qwen2.5-coder-1.5b-instruct-q4_k_m
+      priority: 2
+      role: fallback
+      repo: "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF"
+      filename: "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+      quantization: "Q4_K_M"
+      license: "apache-2.0"
+      source_url: "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+      sha256: "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+      file_size_mb: 1065.56
+      min_free_vram_mb: 1600
+      min_free_ram_mb: 2500
+      capabilities: [chat, coding, fast]
+      workloads: [structured_json, helper_fast]
+      quality_tier: fast
+      n_gpu_layers: 99
+      context_size: 4096
+
+    - id: qwen2.5-coder-0.5b-instruct-q4_k_m
+      priority: 3
+      role: fallback
+      repo: "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF"
+      filename: "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"
+      quantization: "Q4_K_M"
+      license: "apache-2.0"
+      source_url: "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"
+      sha256: "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
+      file_size_mb: 468.64
+      min_free_vram_mb: 800
+      min_free_ram_mb: 1500
+      capabilities: [chat, fast]
+      workloads: [helper_fast]
+      quality_tier: minimal
+      n_gpu_layers: 99
+      context_size: 4096

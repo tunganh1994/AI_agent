@@ -27,6 +27,11 @@ def load_dotenv_file(env_path: Path | None = None) -> None:
             os.environ[key] = value
 
 
+def resolve_db_path() -> Path:
+    """Database path from NGS_DB_PATH; relative paths are based on the repository, not the current directory."""
+    return REPO_ROOT / (os.environ.get("NGS_DB_PATH") or "data/ngs_studio.sqlite3")
+
+
 def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
@@ -73,6 +78,13 @@ def resolve_safe_path(relative_or_abs: str, root: Path | None = None, require_wr
     rel_posix = rel.as_posix()
     policy = get_security_policy()
     ws_policy = policy.get("workspace", {})
+
+    # On Windows "name::$DATA", "name." and "name " all open "name", which would dodge the checks below.
+    if any(":" in part or part.endswith((".", " ")) for part in rel.parts):
+        raise PermissionError(f"Path contains an ambiguous file name: {rel_posix}")
+    for blocked in ws_policy.get("blocked_roots", []):
+        if rel.parts and rel.parts[0].lower() == blocked.strip("/\\").lower():
+            raise PermissionError(f"Access to internal NGS data is blocked: {rel_posix}")
 
     # Block sensitive files always
     filename = resolved.name.lower()

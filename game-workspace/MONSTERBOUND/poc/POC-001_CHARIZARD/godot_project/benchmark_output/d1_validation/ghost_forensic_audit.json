@@ -1,0 +1,15 @@
+{
+  "stage1_png_size": [
+    1280,
+    720
+  ],
+  "crop_size": [
+    520,
+    520
+  ],
+  "f00_hit_flash_blend_pct": 28,
+  "non_bg_outside_silhouette_total_px": 8409,
+  "expected_overlay_px_ui_hurtbox_projectile": 8409,
+  "unexplained_ghost_pixels_strict": 0,
+  "verdict": "NO_GHOST_SPRITE_RENDERED \u2014 0 unexplained ghost pixels outside F00 silhouette; visual washed-out/layered impression was caused by baked 28% hit-flash tint in hit F00 + green Line2D Hurtbox overlay + raised/tilted wings."
+}

@@ -31,6 +31,79 @@ def _aspect_ratio_str(width: int, height: int) -> str:
     return f"{width // g}:{height // g}"
 
 
+_PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+MAX_PNG_BYTES = 512 * 1024 * 1024
+MAX_PALETTE_BYTES = 32 * 1024 * 1024
+# Adam7 passes: x start, y start, x step, y step
+_ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+
+
+def _png_data_size(width: int, height: int, bits_per_pixel: int, interlace: int) -> int:
+    """Exact size of the decompressed scanlines, one filter byte per row included."""
+
+    def size(w: int, h: int) -> int:
+        return h * (1 + (w * bits_per_pixel + 7) // 8) if w > 0 and h > 0 else 0
+
+    if not interlace:
+        return size(width, height)
+    return sum(size((width - x + dx - 1) // dx, (height - y + dy - 1) // dy) for x, y, dx, dy in _ADAM7)
+
+
+def _inflate_png(compressed: bytes, expected: int) -> bytes:
+    """Decompress all pixel data, refusing damaged, short, or oversized streams."""
+    if expected > MAX_PNG_BYTES:
+        raise ValueError("PNG_TOO_LARGE")
+    try:
+        raw = zlib.decompressobj().decompress(compressed, expected + 1)
+    except zlib.error as exc:
+        raise ValueError("CORRUPTED_PNG_DATA") from exc
+    if len(raw) != expected:
+        raise ValueError("CORRUPTED_PNG_DATA")
+    return raw
+
+
+def _unfilter_row(kind: int, row: bytearray, prev: bytearray, bpp: int) -> None:
+    """Undo a PNG row filter in place; stored bytes are differences from neighbours, not colours."""
+    if kind == 0:
+        return
+    if kind == 1:
+        for i in range(bpp, len(row)):
+            row[i] = (row[i] + row[i - bpp]) & 0xFF
+    elif kind == 2:
+        row[:] = bytes((x + up) & 0xFF for x, up in zip(row, prev))
+    elif kind == 3:
+        for i in range(len(row)):
+            left = row[i - bpp] if i >= bpp else 0
+            row[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
+    elif kind == 4:
+        for i in range(len(row)):
+            left, corner = (row[i - bpp], prev[i - bpp]) if i >= bpp else (0, 0)
+            up = prev[i]
+            d_left, d_up, d_corner = abs(up - corner), abs(left - corner), abs(left + up - 2 * corner)
+            nearest = left if d_left <= d_up and d_left <= d_corner else up if d_up <= d_corner else corner
+            row[i] = (row[i] + nearest) & 0xFF
+    else:
+        raise ValueError("CORRUPTED_PNG_DATA")
+
+
+def _sample_palette(raw: bytes, width: int, height: int, bpp: int) -> list[str]:
+    """Most common colours over an even grid of about 32x32 pixels, rounded to 16 levels per channel."""
+    stride = width * bpp + 1
+    x_step, y_step = max(1, width // 32), max(1, height // 32)
+    counts: Counter[tuple[int, int, int]] = Counter()
+    prev = bytearray(stride - 1)
+    for y in range(height):
+        row = bytearray(raw[y * stride + 1 : (y + 1) * stride])
+        _unfilter_row(raw[y * stride], row, prev, bpp)
+        prev = row
+        if y % y_step == 0:
+            for px in range(0, width * bpp, x_step * bpp):
+                if bpp == 4 and row[px + 3] == 0:
+                    continue  # the colour of a fully transparent pixel is meaningless
+                counts[(row[px] & 0xF0, row[px + 1] & 0xF0, row[px + 2] & 0xF0)] += 1
+    return [f"#{r:02x}{g:02x}{b:02x}" for (r, g, b), _ in counts.most_common(6)]
+
+
 def _parse_png(data: bytes) -> dict[str, Any]:
     if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("INVALID_PNG_SIGNATURE")
@@ -38,6 +111,7 @@ def _parse_png(data: bytes) -> dict[str, Any]:
     width = height = 0
     color_type = None
     bit_depth = None
+    interlace = 0
     has_trns = False
     palette: list[str] = []
     idat_chunks: list[bytes] = []
@@ -52,17 +126,19 @@ def _parse_png(data: bytes) -> dict[str, Any]:
         if chunk_end + 4 > len(data):
             raise ValueError("CORRUPTED_PNG_TRUNCATED")
         chunk_data = data[chunk_start:chunk_end]
+        if zlib.crc32(data[pos + 4 : chunk_end]) != struct.unpack(">I", data[chunk_end : chunk_end + 4])[0]:
+            raise ValueError("CORRUPTED_PNG_CRC")
         if chunk_type == b"IHDR":
             if length != 13:
                 raise ValueError("CORRUPTED_PNG_IHDR")
-            width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk_data[:10])
+            width, height, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", chunk_data)
             seen_ihdr = True
         elif chunk_type == b"tRNS":
             has_trns = True
         elif chunk_type == b"PLTE" and length % 3 == 0:
             for i in range(0, min(length, 3 * 16), 3):
                 palette.append(f"#{chunk_data[i]:02x}{chunk_data[i+1]:02x}{chunk_data[i+2]:02x}")
-        elif chunk_type == b"IDAT" and len(idat_chunks) < 4:
+        elif chunk_type == b"IDAT":
             idat_chunks.append(chunk_data)
         elif chunk_type == b"IEND":
             seen_iend = True
@@ -73,33 +149,13 @@ def _parse_png(data: bytes) -> dict[str, Any]:
         raise ValueError("CORRUPTED_PNG_STRUCTURE")
 
     has_alpha = color_type in (4, 6) or has_trns
-    if not palette and color_type in (2, 6) and idat_chunks:
-        # Lightweight dominant color sampling from first IDAT chunk (best-effort)
-        try:
-            raw = zlib.decompress(b"".join(idat_chunks))
-            bpp = 4 if color_type == 6 else 3
-            stride = width * bpp + 1
-            counts: Counter[tuple[int, int, int]] = Counter()
-            step = max(1, (width * height) // 512)
-            sampled = 0
-            for y in range(0, height, max(1, int(math.sqrt(step)))):
-                row_off = y * stride
-                if row_off + 1 >= len(raw):
-                    break
-                for x in range(0, width, max(1, int(math.sqrt(step)))):
-                    px = row_off + 1 + x * bpp
-                    if px + bpp > len(raw):
-                        break
-                    r, g, b = raw[px], raw[px + 1], raw[px + 2]
-                    counts[(r & 0xF0, g & 0xF0, b & 0xF0)] += 1
-                    sampled += 1
-                    if sampled >= 512:
-                        break
-                if sampled >= 512:
-                    break
-            palette = [f"#{r:02x}{g:02x}{b:02x}" for (r, g, b), _ in counts.most_common(6)]
-        except zlib.error:
-            pass
+    if color_type not in _PNG_CHANNELS or bit_depth not in (1, 2, 4, 8, 16):
+        raise ValueError("CORRUPTED_PNG_IHDR")
+    bits_per_pixel = _PNG_CHANNELS[color_type] * bit_depth
+    pixels = _inflate_png(b"".join(idat_chunks), _png_data_size(width, height, bits_per_pixel, interlace))
+    # Colours are sampled for the common case only: 8-bit RGB(A), not interlaced, of a size worth decoding in Python.
+    if color_type in (2, 6) and bit_depth == 8 and not interlace and not palette and len(pixels) <= MAX_PALETTE_BYTES:
+        palette = _sample_palette(pixels, width, height, bits_per_pixel // 8)
 
     return {
         "format": "PNG",

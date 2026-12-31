@@ -1,0 +1,88 @@
+{
+  "asset_id": "CREATURE-003_VENUSAUR",
+  "slug": "venusaur",
+  "display_name": "Venusaur",
+  "element_type": "Grass / Solar",
+  "anatomy_class": "quadruped_dorsal_flower",
+  "input_image": "inputs/venusaur_bench_512.png",
+  "secondary_action_name": "flower_pulse",
+  "outline_rgba": [34, 42, 74, 255],
+  "mouth_cavity_rgba": [112, 36, 56, 255],
+  "tongue_rgba": [236, 110, 126, 255],
+  "alpha_extraction": {
+    "bg_dist_thresh": 34.0,
+    "shadow_dist_thresh": 95.0,
+    "shadow_min_y": 395,
+    "shadow_max_sat": 0.30,
+    "shadow_min_luma": 170.0,
+    "pocket_dist_thresh": 22.0,
+    "protected_boxes": [
+      [80, 272, 116, 322],
+      [176, 280, 240, 332],
+      [90, 330, 230, 376],
+      [90, 405, 430, 468]
+    ]
+  },
+  "skin_rgb_filter": {
+    "r_max": 95,
+    "g_min": 140,
+    "b_min": 150
+  },
+  "eyes": [
+    {
+      "side": "left",
+      "box": [84, 276, 111, 316]
+    },
+    {
+      "side": "right",
+      "box": [180, 285, 235, 328]
+    }
+  ],
+  "mouth": {
+    "box": [96, 338, 218, 374]
+  },
+  "secondary_parts": [
+    {
+      "name": "dorsal_flower",
+      "z_order": "behind",
+      "polygon": [
+        [24, 52],
+        [492, 52],
+        [492, 322],
+        [372, 312],
+        [312, 260],
+        [288, 224],
+        [232, 224],
+        [152, 222],
+        [98, 214],
+        [82, 254],
+        [24, 260]
+      ],
+      "exclude_rgb_filter": {
+        "r_max": 95,
+        "g_min": 135,
+        "b_min": 150
+      },
+      "pivot_xy": [266, 220],
+      "angle_gain": 1.0,
+      "pad_px": 18,
+      "pad_dir_y": 1,
+      "min_component_px": 40
+    }
+  ],
+  "kinematics": {
+    "upper_y": 355,
+    "feet_y": 430,
+    "impact_xy": [162, 340],
+    "ko_pivot_xy": [262, 355]
+  },
+  "element_vfx": {
+    "element": "grass_solar",
+    "muzzle_px": [126, 354],
+    "accent_glow_px": [268, 122]
+  },
+  "godot_export": {
+    "assets_dir": "../POC-001_CHARIZARD/godot_project/assets",
+    "resources_dir": "../POC-001_CHARIZARD/godot_project/resources"
+  }
+}

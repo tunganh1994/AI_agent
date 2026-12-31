@@ -143,6 +143,20 @@ class ReferenceManager:
             "failures": failures,
         }
 
+    def verify_all_references(self) -> dict[str, Any]:
+        """Verify every registered reference (mandatory and optional) against disk SHA-256."""
+        results = [self.verify_reference(rid) for rid in self.references]
+        failures = [r for r in results if not r["ok"]]
+        return {
+            "ok": len(failures) == 0,
+            "error_code": None if not failures else "REFERENCE_INTEGRITY_FAILED",
+            "checked": len(results),
+            "verified": len(results) - len(failures),
+            "missing": sum(1 for r in failures if r.get("error_code") == "REF_MISSING"),
+            "hash_mismatch": sum(1 for r in failures if r.get("error_code") == "REF_HASH_MISMATCH"),
+            "failures": failures,
+        }
+
     def record_traceability(self, generated_asset_id: str, reference_ids: list[str]) -> dict[str, Any]:
         missing = [rid for rid in reference_ids if rid not in self.references]
         if missing:

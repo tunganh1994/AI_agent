@@ -13,33 +13,61 @@ Hardened features (Phase 1.5):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from memory.ngs_memory import MemoryStore
+from memory.ngs_memory.store import new_id
 from services.model_gateway_bridge import ModelGateway
 from services.ngs_config import REPO_ROOT, get_agents_catalog
 from tools.mcp.ngs_mcp import MCPToolRegistry
 
 
 class DuplicateRunError(RuntimeError):
-    """Raised when an identical workflow request is already RUNNING for the project."""
+    """Raised when a run, or an identical request for the project, is already RUNNING."""
 
 
 class DependencyError(RuntimeError):
     """Raised when a task's declared dependencies are not COMPLETED."""
 
 
+def _normalize_request(text: str) -> str:
+    return unicodedata.normalize("NFC", text.strip().lower())
+
+
 def _slugify(text: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", text.strip().lower()).strip("_")
-    return (slug[:36] or "feature").strip("_")
+    """Readable file stem, plus a hash of the whole request so different requests never share files."""
+    normalized = _normalize_request(text)
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:8]
+    # Fold accents ("Thiết kế" -> "thiet_ke"); "đ" has no Unicode decomposition.
+    ascii_text = unicodedata.normalize("NFKD", normalized.replace("đ", "d")).encode("ascii", "ignore").decode("ascii")
+    stem = re.sub(r"[^a-z0-9]+", "_", ascii_text)[:36].strip("_") or "feature"
+    return f"{stem}_{digest}"
+
+
+def _clip(text: str, limit: int) -> str:
+    """Bound upstream context so it fits a small local model's window."""
+    return text if len(text) <= limit else text[:limit] + "\n[... truncated ...]"
+
+
+def _parse_verdict(text: str) -> str | None:
+    """Return the last explicit `VERDICT: PASS|FAIL` line of a QA response, or None."""
+    found = re.findall(r"^[\s*#>`_-]*VERDICT[\s*`_]*:[\s*`_]*(PASS|FAIL)\b(?!\s*(?:\||/|or\b))", text, flags=re.IGNORECASE | re.MULTILINE)
+    return found[-1].upper() if found else None
+
+
+# Given the model's output, returns (final text, tools to run with it, validation result).
+OutputHandler = Callable[[str, bool], tuple[str, list[tuple[str, dict[str, Any]]], str]]
 
 
 class AgentOrchestrator:
     """Runs structured, resumable multi-agent game development workflows."""
 
+    MAX_QA_REWORK = 2  # times the developer may revise after a QA rejection before the run fails
     STAGES = ("DIRECTOR", "ARCHITECT", "PRODUCER", "DEVELOPER", "QA")
 
     def __init__(
@@ -50,6 +78,7 @@ class AgentOrchestrator:
     ) -> None:
         self.store = store
         self.repo_root = (repo_root or REPO_ROOT).resolve()
+        self.store.asset_root = self.repo_root
         self.agents_catalog = get_agents_catalog()
         self.agents_by_id = {a["id"]: a for a in self.agents_catalog}
         permissions = {a["id"]: list(a.get("allowed_tools", [])) for a in self.agents_catalog}
@@ -71,14 +100,6 @@ class AgentOrchestrator:
 
     def list_agents(self) -> list[dict[str, Any]]:
         return self.agents_catalog
-
-    def _assert_no_duplicate_active_run(self, project_id: str, request_text: str) -> None:
-        normalized = request_text.strip().lower()
-        for existing in self.store.list_runs(project_id=project_id, limit=50):
-            if existing["status"] == "RUNNING" and existing["request_text"].strip().lower() == normalized:
-                raise DuplicateRunError(
-                    f"Duplicate active run '{existing['run_id']}' is already RUNNING for project '{project_id}'."
-                )
 
     def _assert_dependencies_completed(self, task_id: str) -> None:
         task = self.store.get_task(task_id)
@@ -106,9 +127,12 @@ class AgentOrchestrator:
         deterministic_output: str,
         tool_calls: list[tuple[str, dict[str, Any]]] | None = None,
         max_retries: int | None = None,
-        validation_result: str = "PENDING",
+        on_output: OutputHandler | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        """Execute a bounded agent step with real dependency check, retries, and explicit mode reporting."""
+        """Execute a bounded agent step with real dependency check, retries, and explicit mode reporting.
+
+        `tool_calls` run before the model; tools returned by `on_output` run after it, on what it produced.
+        """
         self._assert_dependencies_completed(task_id)
         agent_spec = self.agents_by_id[agent_id]
         allowed_retries = agent_spec.get("max_retries", 2) if max_retries is None else max_retries
@@ -134,8 +158,9 @@ class AgentOrchestrator:
             )
 
             tool_history: list[dict[str, Any]] = []
-            try:
-                for tool_name, args in tool_calls or []:
+
+            def run_tools(calls: list[tuple[str, dict[str, Any]]]) -> None:
+                for tool_name, args in calls:
                     res = self.tools.invoke(
                         agent_id=agent_id,
                         tool_name=tool_name,
@@ -145,6 +170,9 @@ class AgentOrchestrator:
                         task_id=task_id,
                     )
                     tool_history.append({"tool": tool_name, "status": "OK", "result_keys": list(res.keys())})
+
+            try:
+                run_tools(tool_calls or [])
 
                 model_resp = self.gateway.invoke(
                     agent_id=agent_id,
@@ -156,16 +184,23 @@ class AgentOrchestrator:
                     run_id=run_id,
                     task_id=task_id,
                     deterministic_output=deterministic_output,
+                    # A real model was asked for: fail visibly rather than pass off a template as its work.
+                    allow_fallback=not self.gateway.uses_live_provider(),
                 )
 
                 execution_mode = "deterministic_fallback" if model_resp.fallback_used else "live_llm"
-                output_text = model_resp.content
+                output_text = model_resp.content.replace("\r\n", "\n")
                 if model_resp.fallback_used and "Execution Mode:" not in output_text:
                     output_text = (
                         f"> **[DETERMINISTIC FALLBACK — NOT GENERATED BY A LIVE LLM]**\n"
                         f"> Provider: `{model_resp.provider}` / Model: `{model_resp.model}`\n\n"
                         f"{output_text}"
                     )
+
+                validation_result = "PENDING"
+                if on_output is not None:
+                    output_text, post_calls, validation_result = on_output(output_text, model_resp.fallback_used)
+                    run_tools(post_calls)
 
                 finished = self.store.record_execution_finish(
                     execution_id=exec_row["execution_id"],
@@ -221,7 +256,22 @@ class AgentOrchestrator:
         self.store.update_task(task_id, status="FAILED", retry_count=allowed_retries, error=str(last_error))
         raise RuntimeError(f"Task '{task_id}' exhausted {allowed_retries + 1} attempts: {last_error}") from last_error
 
+    def _stage_output(self, run_id: str, project_id: str, task_id: str) -> str:
+        """Output a completed stage handed over (read from SQLite, so it also works after a resume)."""
+        for art in self.store.list_artifacts(project_id=project_id, run_id=run_id):
+            if art["task_id"] == task_id:
+                return str(art["content_text"])
+        raise DependencyError(f"No artifact found for upstream task '{task_id}'.")
+
     def _execute_from_checkpoint(self, run: dict[str, Any]) -> dict[str, Any]:
+        while True:
+            result = self._execute_pass(run)
+            if result is not None:
+                return result
+            run = self.store.get_run(run["run_id"])  # type: ignore[assignment]
+
+    def _execute_pass(self, run: dict[str, Any]) -> dict[str, Any] | None:
+        """Run the remaining stages once. Returns None when QA sent the deliverable back to the developer."""
         run_id = run["run_id"]
         project_id = run["project_id"]
         request_text = run["request_text"]
@@ -274,7 +324,11 @@ class AgentOrchestrator:
                     project_id=project_id,
                     task_id=t_dir["task_id"],
                     agent_id="director",
-                    prompt=f"Frame project objective for {project_id}: {request_text}",
+                    prompt=(
+                        f"Project: {project['name']} ({project['genre']}, engine: {project['engine']}).\n"
+                        f"Request: {request_text}\n\n"
+                        "Write a short objective brief in Markdown: goal, scope, out of scope, success criteria."
+                    ),
                     deterministic_output=dir_brief,
                     tool_calls=[
                         ("memory.read", {"project_id": project_id, "scope": "project"}),
@@ -326,17 +380,20 @@ class AgentOrchestrator:
                     f"- Engine Adapter Interface (`{project['engine']}`)\n"
                     f"- Automated Verification Harness\n"
                 )
+                brief = self._stage_output(run_id, project_id, task_ids["director"])
                 arch_exec, _ = self._run_agent_step(
                     run_id=run_id,
                     project_id=project_id,
                     task_id=t_arch["task_id"],
                     agent_id="architect",
-                    prompt=f"Produce architecture plan for: {request_text}",
+                    prompt=(
+                        f"Request: {request_text}\nEngine: {project['engine']}\n\n"
+                        f"## Director brief\n{_clip(brief, 3000)}\n\n"
+                        "Write the architecture plan in Markdown: modules, data structures, interfaces, risks."
+                    ),
                     deterministic_output=arch_doc,
-                    tool_calls=[
-                        ("fs.list", {"path": ws_rel}),
-                        ("doc.write", {"path": arch_path, "content": arch_doc}),
-                    ],
+                    tool_calls=[("fs.list", {"path": ws_rel})],
+                    on_output=lambda text, _fb: (text, [("doc.write", {"path": arch_path, "content": text})], "PENDING"),
                 )
                 arch_art = self.store.create_artifact(
                     project_id=project_id,
@@ -381,16 +438,23 @@ class AgentOrchestrator:
                     },
                     indent=2,
                 )
+                arch_text = self._stage_output(run_id, project_id, task_ids["architect"])
                 prod_exec, _ = self._run_agent_step(
                     run_id=run_id,
                     project_id=project_id,
                     task_id=t_prod["task_id"],
                     agent_id="producer",
-                    prompt=f"Decompose architecture plan into tasks for: {request_text}",
+                    prompt=(
+                        f"Request: {request_text}\n\n"
+                        f"## Architecture plan\n{_clip(arch_text, 5000)}\n\n"
+                        "Break this plan into an ordered task list with dependencies and acceptance criteria."
+                    ),
                     deterministic_output=plan_json,
-                    tool_calls=[
-                        ("memory.write_note", {"project_id": project_id, "scope": "production", "key": f"plan:{slug}", "content": plan_json}),
-                    ],
+                    on_output=lambda text, _fb: (
+                        text,
+                        [("memory.write_note", {"project_id": project_id, "scope": "production", "key": f"plan:{slug}", "content": text})],
+                        "PENDING",
+                    ),
                 )
                 prod_art = self.store.create_artifact(
                     project_id=project_id,
@@ -440,18 +504,36 @@ class AgentOrchestrator:
                     f"}}\n"
                     f"```\n"
                 )
+                arch_text = self._stage_output(run_id, project_id, task_ids["architect"])
+                plan_text = self._stage_output(run_id, project_id, task_ids["producer"])
+                context = f"## Architecture plan\n{_clip(arch_text, 5000)}\n\n"
+                feedback = checkpoint.get("qa_feedback")
+                if feedback:
+                    previous = self._stage_output(run_id, project_id, t_dev["task_id"])
+                    context += (
+                        f"## Your previous version, rejected by QA\n{_clip(previous, 5000)}\n\n"
+                        f"## QA report\n{_clip(feedback, 2500)}\n\n"
+                        "Fix every defect QA listed and return the complete corrected document. "
+                    )
+                else:
+                    context += f"## Task plan\n{_clip(plan_text, 2500)}\n\n"
                 dev_exec, _ = self._run_agent_step(
                     run_id=run_id,
                     project_id=project_id,
                     task_id=t_dev["task_id"],
                     agent_id="gameplay_developer",
-                    prompt=f"Implement deliverable for: {request_text}",
+                    prompt=(
+                        f"Request: {request_text}\nEngine: {project['engine']}\n\n"
+                        f"{context}"
+                        "Write the implementation spec in Markdown, following the architecture plan, with code where useful."
+                    ),
                     deterministic_output=impl_doc,
-                    tool_calls=[
-                        ("engine.inspect", {"project_path": ws_rel}),
-                        ("fs.write", {"path": impl_path, "content": impl_doc}),
-                        ("code.analyze", {"path": impl_path}),
-                    ],
+                    tool_calls=[("engine.inspect", {"project_path": ws_rel})],
+                    on_output=lambda text, _fb: (
+                        text,
+                        [("fs.write", {"path": impl_path, "content": text}), ("code.analyze", {"path": impl_path})],
+                        "PENDING",
+                    ),
                 )
                 dev_art = self.store.create_artifact(
                     project_id=project_id,
@@ -495,28 +577,52 @@ class AgentOrchestrator:
                     run_id=run_id,
                     task_id=t_qa["task_id"],
                 )
-                qa_passed = bool(qa_check.get("passed"))
-                qa_status = "PASS" if qa_passed else "FAIL"
-                qa_report = (
-                    f"# QA Validation Report — {request_text}\n\n"
-                    f"- **Run ID**: `{run_id}`\n"
-                    f"- **Target Deliverable**: `{impl_path}`\n"
-                    f"- **Verdict**: `{qa_status}`\n\n"
-                    f"## Checks\n```json\n{json.dumps(qa_check, indent=2)}\n```\n"
-                )
+                deliverable = self.tools.invoke(
+                    agent_id="qa",
+                    tool_name="fs.read",
+                    args={"path": impl_path},
+                    project_id=project_id,
+                    run_id=run_id,
+                    task_id=t_qa["task_id"],
+                )["content"]
+                # The file under test must be what the developer handed over, not a stale or overwritten one.
+                matches = deliverable == self._stage_output(run_id, project_id, task_ids["gameplay_developer"])
+                checks = [*qa_check["checks"], {"name": "matches_developer_output", "passed": matches}]
+                checks_passed = all(c["passed"] for c in checks)
+
+                def finish_qa(text: str, fallback: bool) -> tuple[str, list[tuple[str, dict[str, Any]]], str]:
+                    # Without a live model there is no reviewer, so only the deterministic checks count.
+                    reviewer = "NOT_REVIEWED" if fallback else (_parse_verdict(text) or "MISSING")
+                    status = "PASS" if checks_passed and reviewer in ("PASS", "NOT_REVIEWED") else "FAIL"
+                    report = (
+                        f"# QA Validation Report — {request_text}\n\n"
+                        f"- **Run ID**: `{run_id}`\n"
+                        f"- **Target Deliverable**: `{impl_path}`\n"
+                        f"- **Verdict**: `{status}`\n"
+                        f"- **Model review**: `{reviewer}`\n\n"
+                        f"## Checks\n```json\n{json.dumps(checks, indent=2)}\n```\n\n"
+                        f"## Review\n{text}\n"
+                    )
+                    return report, [("doc.write", {"path": qa_path, "content": report})], status
+
                 qa_exec, _ = self._run_agent_step(
                     run_id=run_id,
                     project_id=project_id,
                     task_id=t_qa["task_id"],
                     agent_id="qa",
-                    prompt=f"Validate {impl_path} independently.",
-                    deterministic_output=qa_report,
-                    tool_calls=[
-                        ("code.analyze", {"path": impl_path}),
-                        ("doc.write", {"path": qa_path, "content": qa_report}),
-                    ],
-                    validation_result=qa_status,
+                    prompt=(
+                        f"Review this deliverable against the request.\nRequest: {request_text}\n\n"
+                        f"## Deliverable\n{_clip(deliverable, 8000)}\n\n"
+                        "List concrete defects, if any. FAIL it if it does not address the request, is incomplete, or contradicts itself.\n"
+                        "End with exactly one line: VERDICT: PASS, or VERDICT: FAIL."
+                    ),
+                    deterministic_output="No live model configured: content was not reviewed, only the automatic checks ran.",
+                    tool_calls=[("code.analyze", {"path": impl_path})],
+                    on_output=finish_qa,
                 )
+                qa_status = str(qa_exec["validation_result"])
+                qa_passed = qa_status == "PASS"
+                templates_only = bool(qa_exec["fallback_used"])
                 qa_art = self.store.create_artifact(
                     project_id=project_id,
                     task_id=t_qa["task_id"],
@@ -546,8 +652,25 @@ class AgentOrchestrator:
                     )
                 else:
                     self.store.update_task(t_qa["task_id"], status="FAILED", output_artifact_id=qa_art["artifact_id"], error="QA checks failed")
+                    # Send the work back. A later resume_run also starts from here instead of re-grading the same file.
+                    completed_stages.remove("DEVELOPER")
+                    checkpoint["qa_feedback"] = qa_exec["output_text"]
+                    reworks = int(checkpoint.get("rework_count", 0))
+                    # Templates never change, so only a live model is worth another attempt.
+                    if not templates_only and reworks < self.MAX_QA_REWORK:
+                        checkpoint["rework_count"] = reworks + 1
+                        self.store.update_run(run_id, current_stage="DEVELOPER", checkpoint=checkpoint)
+                        self.store.emit_event(
+                            "run.rework",
+                            "orchestrator",
+                            f"QA rejected the deliverable; developer revision {reworks + 1}/{self.MAX_QA_REWORK}.",
+                            project_id,
+                            run_id,
+                        )
+                        return None
+                    checkpoint["rework_count"] = 0
                     final_run = self.store.update_run(
-                        run_id, status="FAILED", current_stage="QA", checkpoint=checkpoint, error="QA validation failed", completed=True
+                        run_id, status="FAILED", current_stage="DEVELOPER", checkpoint=checkpoint, error="QA validation failed", completed=True
                     )
             else:
                 final_run = self.store.update_run(
@@ -572,14 +695,31 @@ class AgentOrchestrator:
 
     def run_vertical_slice(self, project_id: str, request_text: str) -> dict[str, Any]:
         """Start a new vertical slice workflow with duplicate active run protection."""
-        self._assert_no_duplicate_active_run(project_id, request_text)
-        run = self.store.create_run(project_id=project_id, request_text=request_text)
-        return self._execute_from_checkpoint(run)
+        if self.store.get_project(project_id) is None:
+            raise KeyError(f"Project not found: {project_id}")
+        run_id = new_id("run")
+        wanted = _normalize_request(request_text)
+        # Lock before the run is visible, so nobody can resume it between creation and execution.
+        with self.store.exclusive_run(run_id):
+            run = self.store.create_run(
+                project_id, request_text, run_id, is_duplicate=lambda other: _normalize_request(other) == wanted
+            )
+            if run["run_id"] != run_id:
+                raise DuplicateRunError(
+                    f"Duplicate active run '{run['run_id']}' is already RUNNING for project '{project_id}'."
+                )
+            return self._execute_from_checkpoint(run)
 
     def resume_run(self, run_id: str) -> dict[str, Any]:
         """Resume a persisted workflow run from its last saved SQLite checkpoint."""
-        run = self.store.get_run(run_id)
-        if run is None:
+        if self.store.get_run(run_id) is None:
             raise KeyError(f"Workflow run not found: {run_id}")
-        self.store.emit_event("run.resumed", "orchestrator", f"Resuming run {run_id} from stage {run['current_stage']}", run["project_id"], run_id)
-        return self._execute_from_checkpoint(run)
+        with self.store.exclusive_run(run_id) as acquired:
+            if not acquired:
+                raise DuplicateRunError(f"Run '{run_id}' is already being executed.")
+            run = self.store.get_run(run_id)  # read again: it may have advanced before we got the lock
+            assert run is not None
+            self.store.emit_event(
+                "run.resumed", "orchestrator", f"Resuming run {run_id} from stage {run['current_stage']}", run["project_id"], run_id
+            )
+            return self._execute_from_checkpoint(run)

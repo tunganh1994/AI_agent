@@ -65,12 +65,12 @@
         "bit_depth": 8,
         "color_type": 2,
         "palette": [
-          "#000000",
+          "#e0e0f0",
+          "#e0f0f0",
+          "#e0e0e0",
+          "#303050",
           "#f0f0f0",
-          "#0000f0",
-          "#f00000",
-          "#00f0f0",
-          "#f0f000"
+          "#002050"
         ]
       },
       "registered_at": "2026-12-30T18:18:47.696985+00:00"
@@ -98,7 +98,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#70b030",
+          "#60b030",
+          "#205020",
+          "#50a030",
+          "#70c040",
+          "#60b040"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.713844+00:00"
     },
@@ -175,7 +182,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0f0",
+          "#e0e0e0",
+          "#109080",
+          "#303050",
+          "#304070",
+          "#f08020"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.743369+00:00"
     },
@@ -202,7 +216,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0e0",
+          "#e0e0f0",
+          "#304070",
+          "#f0d0b0",
+          "#202050",
+          "#f08020"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.758555+00:00"
     },
@@ -229,7 +250,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0e0",
+          "#303050",
+          "#e0e0f0",
+          "#905030",
+          "#f0e0c0",
+          "#f0d0b0"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.772762+00:00"
     },
@@ -256,7 +284,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0e0",
+          "#e0e0f0",
+          "#f0e0c0",
+          "#303050",
+          "#905030",
+          "#109080"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.787480+00:00"
     },
@@ -283,7 +318,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0f0",
+          "#e0e0e0",
+          "#304070",
+          "#303050",
+          "#905030",
+          "#209080"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.801652+00:00"
     },
@@ -310,7 +352,14 @@
         "has_alpha": false,
         "bit_depth": 8,
         "color_type": 2,
-        "palette": []
+        "palette": [
+          "#e0e0f0",
+          "#e0e0e0",
+          "#303050",
+          "#905030",
+          "#109080",
+          "#f0e0c0"
+        ]
       },
       "registered_at": "2026-12-30T18:18:47.817265+00:00"
     }

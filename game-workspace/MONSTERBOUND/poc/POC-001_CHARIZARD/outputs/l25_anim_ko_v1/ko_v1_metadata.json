@@ -1,0 +1,181 @@
+{
+  "animation": "ko",
+  "version": "v1",
+  "loop": false,
+  "holds_final_frame": true,
+  "fps": 12,
+  "frame_count": 12,
+  "duration_s": 1.0,
+  "returns_to": null,
+  "source_v8_sha256": "9c13566abb26628d563189426d2f0b26dfc203694c57abed9374570f49a9ff8d",
+  "spritesheet_sha256": "61950a6a60d0f304740da1595b9194cb19e8adab46115429b43705fa0a7a8e3a",
+  "events": [
+    {
+      "frame": 0,
+      "time_s": 0.0,
+      "name": "ko_start"
+    },
+    {
+      "frame": 8,
+      "time_s": 0.667,
+      "name": "ko_ground_impact"
+    },
+    {
+      "frame": 11,
+      "time_s": 0.917,
+      "name": "ko_complete"
+    }
+  ],
+  "temporal_summary": {
+    "ground_max_y_values": [
+      470
+    ],
+    "final_rot_deg": 78.0
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "time_s": 0.0,
+      "phase": "FATAL HIT [KO_START]",
+      "rot_deg": 0.0,
+      "flame_scale": 0.78,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 40.9,
+      "orange_drift_rgb": 42.31,
+      "teal_drift_rgb": 61.53
+    },
+    {
+      "frame": 1,
+      "time_s": 0.083,
+      "phase": "HEAVY RECOIL",
+      "rot_deg": 5.0,
+      "flame_scale": 0.65,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 40.28,
+      "orange_drift_rgb": 16.79,
+      "teal_drift_rgb": 28.88
+    },
+    {
+      "frame": 2,
+      "time_s": 0.167,
+      "phase": "DIZZY STAGGER",
+      "rot_deg": 12.0,
+      "flame_scale": 0.52,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 40.29,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 1.73
+    },
+    {
+      "frame": 3,
+      "time_s": 0.25,
+      "phase": "DIZZY SWAY",
+      "rot_deg": 19.0,
+      "flame_scale": 0.44,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 39.24,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 4,
+      "time_s": 0.333,
+      "phase": "LOSING BALANCE",
+      "rot_deg": 28.0,
+      "flame_scale": 0.38,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 37.72,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 2.24
+    },
+    {
+      "frame": 5,
+      "time_s": 0.417,
+      "phase": "COLLAPSE FALL",
+      "rot_deg": 42.0,
+      "flame_scale": 0.32,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 36.62,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 4.47
+    },
+    {
+      "frame": 6,
+      "time_s": 0.5,
+      "phase": "COLLAPSE FALL",
+      "rot_deg": 56.0,
+      "flame_scale": 0.27,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 35.87,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 5.92
+    },
+    {
+      "frame": 7,
+      "time_s": 0.583,
+      "phase": "COLLAPSE FALL",
+      "rot_deg": 68.0,
+      "flame_scale": 0.23,
+      "max_y": 470,
+      "fg_components": 3,
+      "alpha_coverage_pct": 36.34,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 6.78
+    },
+    {
+      "frame": 8,
+      "time_s": 0.667,
+      "phase": "GROUND THUD [EVENT]",
+      "rot_deg": 78.0,
+      "flame_scale": 0.2,
+      "max_y": 470,
+      "fg_components": 3,
+      "alpha_coverage_pct": 36.3,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 8.12
+    },
+    {
+      "frame": 9,
+      "time_s": 0.75,
+      "phase": "BOUNCE SETTLE",
+      "rot_deg": 74.0,
+      "flame_scale": 0.19,
+      "max_y": 470,
+      "fg_components": 3,
+      "alpha_coverage_pct": 36.97,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 6.78
+    },
+    {
+      "frame": 10,
+      "time_s": 0.833,
+      "phase": "SETTLE DOWN",
+      "rot_deg": 77.0,
+      "flame_scale": 0.18,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 37.04,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 7.28
+    },
+    {
+      "frame": 11,
+      "time_s": 0.917,
+      "phase": "KNOCKED OUT [HOLD]",
+      "rot_deg": 78.0,
+      "flame_scale": 0.18,
+      "max_y": 470,
+      "fg_components": 2,
+      "alpha_coverage_pct": 35.08,
+      "orange_drift_rgb": 1.0,
+      "teal_drift_rgb": 8.12
+    }
+  ]
+}

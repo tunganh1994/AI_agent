@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="SpriteFrames" path="res://CREATURE-006_CHARIZARD_idle.tres" id="1"]
+[ext_resource type="Script" path="res://play_idle.gd" id="2"]
+
+[node name="CharizardPOCTest" type="Node2D"]
+script = ExtResource("2")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, 0)
+sprite_frames = ExtResource("1")
+animation = &"idle"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+zoom = Vector2(1, 1)

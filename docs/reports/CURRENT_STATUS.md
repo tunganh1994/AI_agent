@@ -1,13 +1,13 @@
 # Current Status Report — NEXUS GAME STUDIO
 
-Report Date: `2026-12-30`
+Report Date: `2026-12-31`
 Local Workspace: `D:\IdeaProjects\AI_agent`
 Git Remote: `https://github.com/tunganh1994/AI_agent.git`
-Target Development Branch: `develop` (branching before any merge to `main`)
+Current Working Branch: `fix/live-llm-pipeline` (built on `develop`; not merged into `develop` or `main`)
 
 ## Executive Summary
 
-The local implementation **exists and runs end-to-end**, with **11/11 automated tests passing** in `.venv\` and a working zero-dependency vertical slice (`Director -> Architect -> Producer -> Gameplay Developer -> Independent QA`). Default startup uses `deterministic_local` (`NGS_ENABLE_LIVE_LLM=false`) with zero remote AI connectivity required. All current code and documentation are synchronized on the `develop` branch (`main` untouched).
+The local implementation **exists and runs end-to-end**, with **61/61 automated tests passing** in `.venv\` (`41.515s`). Default startup uses `deterministic_local` (`NGS_ENABLE_LIVE_LLM=false`) with zero remote AI connectivity required. Recent work on `fix/live-llm-pipeline` includes Claude's live-LLM pipeline & security/governance hardening commits (`60` tests), plus Graphics Agent G0/G1 (`asset.validate_directory` MCP tool and `ReferenceManager.verify_all_references()`). **This does not declare the system production-complete** — see Known Limits below and [LIVE_PIPELINE_FIX_REPORT.md](LIVE_PIPELINE_FIX_REPORT.md).
 
 ## Actual Environment & Technology Versions (Phase 1.5 Verified)
 
@@ -45,7 +45,8 @@ The local implementation **exists and runs end-to-end**, with **11/11 automated 
 
 - NGS is formally structured around **6 layers** ([NGS_TARGET_ARCHITECTURE.md](../architecture/NGS_TARGET_ARCHITECTURE.md)): Studio Interface, Agent Intelligence & Orchestration, Model Intelligence, Tool Execution Runtime, Memory & Knowledge, Security & Governance.
 - **Phase 0 Acceptance**: **PASS** — see [PHASE_0_ACCEPTANCE_REVIEW.md](PHASE_0_ACCEPTANCE_REVIEW.md). `11/11` tests pass in `.venv`, default provider is `deterministic_local` (no remote AI required at startup), and `anthropic` / `gemini` / `local_inference` are explicitly flagged as unimplemented.
-- **Phase 1 Benchmark Prep**: **READY (no models downloaded)** — see [PHASE_1_BENCHMARK_PREPARATION.md](PHASE_1_BENCHMARK_PREPARATION.md).
+- **llama.cpp Runtime Installed**: `b13837` (CUDA `13.5`, Windows x64) verified at `D:\NexusGameStudio\Active\Runtime\llama.cpp\`, detects `CUDA0: NVIDIA GeForce GTX 1650 (4095 MiB, 3294 MiB free)` — see [LLAMA_CPP_INSTALLATION_REPORT.md](LLAMA_CPP_INSTALLATION_REPORT.md). **No model weights downloaded yet.**
+- **Graphics Agent G0 + G1**: 5 roles registered in `agents/catalog.yaml`, pure-Python PNG/JPEG/WebP deterministic tools (`asset.validate_image`, `asset.check_duplicates`, `asset.validate_naming`, `asset.validate_directory`, `ref.validate_mandatory`), and 13 real MONSTERBOUND references indexed read-only into `game-workspace/MONSTERBOUND/references_manifest.json`.
 - **Hardware Reality**: Local laptop (`16 GB RAM`, `GTX 1650 4 GB VRAM`, `500 GB External SSD`) is targeted for evaluating Tier-A (`1.5B–3B Q4_K_M`) and hybrid Tier-B (`7B Q4_K_M`) SLMs — **actual runtime compatibility and performance are unverified pending Phase 1 benchmark results; no models have been installed yet**.
 - **Redesigned Roadmap**: See [NGS_ROADMAP.md](../roadmap/NGS_ROADMAP.md) (Phases 0–6).
 

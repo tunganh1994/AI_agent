@@ -1,0 +1,107 @@
+{
+  "animations_in_spriteframes": [
+    "attack",
+    "idle",
+    "wing_flap"
+  ],
+  "attack_fps": 12.0,
+  "attack_frame_count": 14,
+  "attack_loop": false,
+  "attack_still_playing_at_hit": true,
+  "avg_fps": 102.4,
+  "charizard_frame_at_hit": 8,
+  "event_log": [
+    {
+      "animation": "attack",
+      "elapsed_ms": 0,
+      "event": "attack_started",
+      "frame": 0
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 251,
+      "event": "charge_start",
+      "frame": 3
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 406,
+      "event": "attack_release_event",
+      "frame": 5,
+      "muzzle_world_pos": [
+        107.6,
+        -20.0
+      ]
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 406,
+      "event": "projectile_spawned",
+      "frame": 5,
+      "spawn_frame": 5,
+      "spawn_ms": 406
+    },
+    {
+      "animation": "attack",
+      "attack_still_playing_at_hit": true,
+      "charizard_frame_at_hit": 8,
+      "damage": 35,
+      "elapsed_ms": 725,
+      "event": "target_hit",
+      "frame": 8,
+      "remaining_hp": 65
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 798,
+      "event": "recovery_start",
+      "frame": 9
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 909,
+      "event": "cancel_window_open",
+      "frame": 11
+    },
+    {
+      "animation": "attack",
+      "elapsed_ms": 1167,
+      "event": "attack_animation_finished",
+      "frame": 13
+    },
+    {
+      "animation": "idle",
+      "elapsed_ms": 1167,
+      "event": "returned_to_idle",
+      "frame": 0,
+      "next_animation": "idle"
+    }
+  ],
+  "final_animation": "idle",
+  "godot_version": "4.8-stable (official)",
+  "hit_decoupled_from_animation_finished": true,
+  "max_draw_calls": 5,
+  "observed_attack_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
+  "release_event_fired_once": true,
+  "returned_to_idle": true,
+  "target_hit_occurred": true,
+  "target_hp_after_hit": 65,
+  "texture_mem_mb": 43.34,
+  "video_adapter_name": "NVIDIA GeForce GTX 1650",
+  "video_mem_mb": 75.94
+}

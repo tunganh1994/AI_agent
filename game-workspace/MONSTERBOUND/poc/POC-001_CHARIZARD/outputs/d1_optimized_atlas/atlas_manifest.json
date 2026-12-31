@@ -1,0 +1,117 @@
+{
+  "raw_frames_total": 58,
+  "unique_packed_frames": 58,
+  "deduplicated_shared_frames": 0,
+  "raw_untrimmed_pixels": 15204352,
+  "trimmed_sprite_pixels": 10939611,
+  "atlas_dimensions": [
+    4000,
+    3036
+  ],
+  "atlas_total_pixels": 12144000,
+  "pixel_area_reduction_pct": 20.13,
+  "theoretical_rgba8_mb": 46.33,
+  "theoretical_bc7_vram_mb": 11.58,
+  "atlas_png_disk_mb": 8.61,
+  "atlas_sha256": "805218e23aad0ba1d73c5bd5b71249b2f8645f48a14396a5adbcc9fc95e5755b",
+  "animations": [
+    {
+      "name": "idle",
+      "loop": true,
+      "fps": 12.0,
+      "frame_count": 12,
+      "frame_sub_ids": [
+        "Cell_00",
+        "Cell_01",
+        "Cell_02",
+        "Cell_03",
+        "Cell_04",
+        "Cell_05",
+        "Cell_06",
+        "Cell_07",
+        "Cell_08",
+        "Cell_09",
+        "Cell_10",
+        "Cell_11"
+      ]
+    },
+    {
+      "name": "wing_flap",
+      "loop": true,
+      "fps": 12.0,
+      "frame_count": 12,
+      "frame_sub_ids": [
+        "Cell_12",
+        "Cell_13",
+        "Cell_14",
+        "Cell_15",
+        "Cell_16",
+        "Cell_17",
+        "Cell_18",
+        "Cell_19",
+        "Cell_20",
+        "Cell_21",
+        "Cell_22",
+        "Cell_23"
+      ]
+    },
+    {
+      "name": "attack",
+      "loop": false,
+      "fps": 12.0,
+      "frame_count": 14,
+      "frame_sub_ids": [
+        "Cell_24",
+        "Cell_25",
+        "Cell_26",
+        "Cell_27",
+        "Cell_28",
+        "Cell_29",
+        "Cell_30",
+        "Cell_31",
+        "Cell_32",
+        "Cell_33",
+        "Cell_34",
+        "Cell_35",
+        "Cell_36",
+        "Cell_37"
+      ]
+    },
+    {
+      "name": "hit",
+      "loop": false,
+      "fps": 12.0,
+      "frame_count": 8,
+      "frame_sub_ids": [
+        "Cell_38",
+        "Cell_39",
+        "Cell_40",
+        "Cell_41",
+        "Cell_42",
+        "Cell_43",
+        "Cell_44",
+        "Cell_45"
+      ]
+    },
+    {
+      "name": "ko",
+      "loop": false,
+      "fps": 12.0,
+      "frame_count": 12,
+      "frame_sub_ids": [
+        "Cell_46",
+        "Cell_47",
+        "Cell_48",
+        "Cell_49",
+        "Cell_50",
+        "Cell_51",
+        "Cell_52",
+        "Cell_53",
+        "Cell_54",
+        "Cell_55",
+        "Cell_56",
+        "Cell_57"
+      ]
+    }
+  ]
+}

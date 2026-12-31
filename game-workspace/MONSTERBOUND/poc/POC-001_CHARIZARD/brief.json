@@ -1,0 +1,36 @@
+{
+  "poc_id": "POC-001",
+  "target_subject": "Charizard",
+  "target_asset_id": "CREATURE-006_CHARIZARD",
+  "status": "BLOCKED_NO_LOCAL_GENERATIVE_PROVIDER",
+  "style_direction": {
+    "name": "MONSTERBOUND - Cute Stylized Anime Fantasy + Cel Shading + HD-2D",
+    "outline_hex": "#1B2A4A",
+    "characters_and_creatures": "2D sprite, clean outlines, clear cel-shaded light/shadow bands, transparent background",
+    "environments": "Stylized 3D cel-shaded environments"
+  },
+  "distinctive_features": [
+    "Bipedal orange dragon silhouette with long neck and broad shoulders",
+    "Cream-colored belly and underside",
+    "Two rounded-point horns sweeping backward",
+    "Large bat-like wings with teal/blue-green inner membranes",
+    "Long tail ending in an active yellow-orange-red flame",
+    "Three-clawed hands and feet",
+    "Clear eyes with crisp anime catchlights"
+  ],
+  "pose_and_view": {
+    "pose": "Confident three-quarter standing idle pose, wings slightly raised",
+    "framing": "Full body centered with >= 8% transparent margin (no cropping of horns, wingtips, or tail flame)",
+    "target_dimensions": "512x768 generation -> 512x512 or 1024x1024 refined RGBA sprite"
+  },
+  "mandatory_references": [
+    "D:/MONSTERBOUND_project/docs/art/MONSTERBOUND_VISUAL_STYLE_GUIDE.md",
+    "D:/MONSTERBOUND_project/docs/art/references/MASTER_CHARACTER_REFERENCE.png",
+    "D:/MONSTERBOUND_project/docs/art/references/MASTER_ENVIRONMENT_REFERENCE.png",
+    "D:/MONSTERBOUND_project/docs/art/CREATURE_ASSET_REGISTRY.md"
+  ],
+  "governance_notes": [
+    "Isolated POC directory; do NOT place in approved/ production folders.",
+    "STYLE-11 notice: MONSTERBOUND_VISUAL_STYLE_GUIDE.md flags third-party IP motifs for PO review; Charizard is used strictly as POC-001 style-reconstruction benchmark per explicit user request."
+  ]
+}

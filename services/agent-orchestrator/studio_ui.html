@@ -64,7 +64,7 @@
   <main>
     <div class="row" style="justify-content: space-between;">
       <h1 id="page-title">Studio Dashboard</h1>
-      <button class="secondary" onclick="refreshCurrent()">Refresh</button>
+      <div><button class="secondary" onclick="refreshCurrent()">Refresh</button> <button class="secondary" onclick="logout()">Log out</button></div>
     </div>
     <div id="content">Loading live studio state...</div>
   </main>
@@ -74,12 +74,36 @@
       const cls = ['COMPLETED','OK','APPROVED','PASS'].includes(s) ? 'ok' : ['FAILED','DENIED','REJECTED'].includes(s) ? 'err' : 'warn';
       return `<span class="badge ${cls}">${s}</span>`;
     };
-    const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     async function api(url, opts) {
       const r = await fetch(url, opts);
       const data = await r.json();
+      if (data.code === 'AUTH_REQUIRED') showLogin();
       if (!r.ok) throw new Error(data.error || r.statusText);
       return data;
+    }
+    let loginShown = false;
+    function showLogin() {
+      loginShown = true;
+      document.getElementById('content').innerHTML = `<div class="card"><form onsubmit="login(event)">
+        <p>Paste the login token from <code>data/auth_token</code> in the NGS folder.</p>
+        <div class="row"><input id="login-token" type="password" autocomplete="current-password" aria-label="Login token" size="48">
+        <button class="primary" type="submit">Log in</button></div><div id="login-error" class="label"></div></form></div>`;
+      document.getElementById('login-token').focus();
+    }
+    async function login(e) {
+      e.preventDefault();
+      try {
+        const token = document.getElementById('login-token').value;
+        await api('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token}) });
+        refreshCurrent();
+      } catch (err) {
+        document.getElementById('login-error').textContent = err.message;
+      }
+    }
+    async function logout() {
+      await api('/api/logout', { method: 'POST' });
+      showLogin();
     }
     async function runWorkflow(e) {
       e.preventDefault();
@@ -89,8 +113,23 @@
       const out = document.getElementById('run-result');
       out.textContent = 'Executing multi-agent workflow (Director -> Architect -> Producer -> Developer -> QA)...';
       try {
-        const res = await api('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({project_id, request_text}) });
-        out.textContent = JSON.stringify({ run_id: res.run.run_id, status: res.run.status, qa_passed: res.qa_passed, tasks: res.tasks.length, artifacts: res.artifacts.length }, null, 2);
+        const res = await api('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({project_id, request_text, async: true}) });
+        if (res.async && res.poll_url) {
+          out.textContent = `Run ${res.run.run_id} queued (${res.run.status}). Polling live status...`;
+          let finalData = res;
+          for (let i = 0; i < 600; i++) {
+            await new Promise(r => setTimeout(r, 1000));
+            const snap = await api(res.poll_url);
+            out.textContent = `Run ${snap.run.run_id} | stage=${snap.run.current_stage} | status=${snap.run.status} | tasks=${snap.tasks.length} | artifacts=${snap.artifacts.length}`;
+            if (snap.run.status === 'COMPLETED' || snap.run.status === 'FAILED') {
+              finalData = snap;
+              break;
+            }
+          }
+          out.textContent = JSON.stringify({ run_id: finalData.run.run_id, status: finalData.run.status, stage: finalData.run.current_stage, tasks: finalData.tasks.length, artifacts: finalData.artifacts.length }, null, 2);
+        } else {
+          out.textContent = JSON.stringify({ run_id: res.run.run_id, status: res.run.status, qa_passed: res.qa_passed, tasks: res.tasks.length, artifacts: res.artifacts.length }, null, 2);
+        }
       } catch (err) {
         out.textContent = 'ERROR: ' + err.message;
       }
@@ -107,6 +146,7 @@
     }
     async function refreshCurrent() {
       const c = document.getElementById('content');
+      loginShown = false;
       try {
         if (activeTab === 'dashboard') {
           const d = await api('/api/dashboard');
@@ -154,8 +194,8 @@
           ${d.assets.map(a => `<tr><td>${esc(a.asset_id)}</td><td>${esc(a.name)}</td><td>${esc(a.category)}</td><td>v${a.version}</td><td>${badge(a.status)}</td><td>${esc(a.qa_status)}</td><td>${esc(a.file_path)}</td></tr>`).join('') || '<tr><td colspan="7" class="label">No registered assets yet.</td></tr>'}</table></div>`;
         } else if (activeTab === 'approvals') {
           const d = await api('/api/approvals');
-          c.innerHTML = `<div class="card"><table><tr><th>Approval</th><th>Action</th><th>Agent</th><th>Status</th><th>Decision</th></tr>
-          ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="label">No approvals queued.</td></tr>'}</table></div>`;
+          c.innerHTML = `<div class="card"><table><tr><th>Approval</th><th>Asset</th><th>Action</th><th>Agent</th><th>Status</th><th>Decision</th></tr>
+          ${d.approvals.map(a => `<tr><td>${esc(a.title)}</td><td>${esc(a.asset_id || '-')}</td><td>${esc(a.action_type)}</td><td>${esc(a.requested_by_agent)}</td><td>${badge(a.status)}</td><td>${a.status==='PENDING' ? `<button class="secondary" onclick="decideApproval('${a.approval_id}','APPROVED')">Approve</button> <button class="secondary" onclick="decideApproval('${a.approval_id}','REJECTED')">Reject</button>` : esc(a.decided_by || '-')}</td></tr>`).join('') || '<tr><td colspan="6" class="label">No approvals queued.</td></tr>'}</table></div>`;
         } else if (activeTab === 'models') {
           const d = await api('/api/models');
           c.innerHTML = `<div class="card"><table><tr><th>Provider</th><th>Adapter Status</th><th>Optional</th><th>Base URL</th><th>Key Env</th><th>Configured</th><th>Action</th><th>Status</th></tr>
@@ -174,7 +214,7 @@
           ${d.events.map(ev => `<tr><td>${esc(ev.created_at)}</td><td><code>${esc(ev.event_type)}</code></td><td>${esc(ev.source)}</td><td>${esc(ev.message)}</td></tr>`).join('') || '<tr><td colspan="4" class="label">No events yet.</td></tr>'}</table></div>`;
         }
       } catch (err) {
-        c.innerHTML = `<div class="card">Error loading data: ${esc(err.message)}</div>`;
+        if (!loginShown) c.innerHTML = `<div class="card">Error loading data: ${esc(err.message)}</div>`;
       }
     }
     document.querySelectorAll('#nav button').forEach(btn => {

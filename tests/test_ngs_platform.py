@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "services" / "agent-orchestrator"))
 
 from memory.ngs_memory import AssetGovernanceError, MemoryStore  # noqa: E402
 from ngs_orchestrator import AgentOrchestrator  # noqa: E402
-from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError  # noqa: E402
+from ngs_orchestrator.orchestrator import DependencyError, DuplicateRunError, _slugify  # noqa: E402
 from ngs_server import create_server  # noqa: E402
 from services.model_gateway_bridge import ModelGateway, ModelGatewayError  # noqa: E402
 from services.ngs_config import redact_secrets, resolve_safe_path  # noqa: E402
@@ -28,7 +28,7 @@ class TestNGSPlatform(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp_root = Path(self._tmp.name)
         (self.tmp_root / "game-workspace" / "MONSTERBOUND").mkdir(parents=True, exist_ok=True)
-        self.store = MemoryStore(self.tmp_root / "ngs_test.sqlite3")
+        self.store = MemoryStore(self.tmp_root / "ngs_test.sqlite3", asset_root=self.tmp_root)
         self.store.upsert_project("MONSTERBOUND", "MONSTERBOUND", "Action RPG", "godot")
 
     def tearDown(self) -> None:
@@ -48,7 +48,16 @@ class TestNGSPlatform(unittest.TestCase):
         )
         self.assertEqual(asset["version"], 1)
 
-        approved = self.store.transition_asset_status("AST-CHAR-001", "APPROVED", actor="human", qa_status="PASS")
+        hero = self.tmp_root / "game-workspace/MONSTERBOUND/assets/hero.png"
+        hero.parent.mkdir(parents=True)
+        hero.write_bytes(b"hero")
+        promote = self.store.create_approval(
+            "MONSTERBOUND", "approve_asset", "concept_artist", "Approve hero", "Final art", asset_id="AST-CHAR-001"
+        )
+        self.store.decide_approval(promote["approval_id"], "APPROVED")
+        approved = self.store.transition_asset_status(
+            "AST-CHAR-001", "APPROVED", actor="human", qa_status="PASS", approval_id=promote["approval_id"]
+        )
         self.assertEqual(approved["status"], "APPROVED")
 
         # Overwrite attempt must fail
@@ -154,9 +163,11 @@ class TestNGSPlatform(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         base = f"http://127.0.0.1:{port}"
+        opener = urllib.request.build_opener()
+        opener.addheaders = [("Authorization", f"Bearer {server.ngs_state.auth_token}")]  # type: ignore[attr-defined]
         try:
             # Studio UI HTML
-            with urllib.request.urlopen(f"{base}/", timeout=5) as resp:
+            with opener.open(f"{base}/", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 html = resp.read().decode("utf-8")
                 self.assertIn("NEXUS GAME STUDIO", html)
@@ -168,13 +179,13 @@ class TestNGSPlatform(unittest.TestCase):
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with opener.open(req, timeout=10) as resp:
                 self.assertEqual(resp.status, 201)
                 data = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(data["run"]["status"], "COMPLETED")
 
             # Dashboard reflects real persisted data
-            with urllib.request.urlopen(f"{base}/api/dashboard", timeout=5) as resp:
+            with opener.open(f"{base}/api/dashboard", timeout=5) as resp:
                 dash = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(dash["runs_count"], 1)
                 self.assertEqual(dash["tasks_completed"], 5)
@@ -186,16 +197,24 @@ class TestNGSPlatform(unittest.TestCase):
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(a_req, timeout=5).close()
+            opener.open(a_req, timeout=5).close()
+            icon = self.tmp_root / "game-workspace/MONSTERBOUND/assets/icon.png"
+            icon.parent.mkdir(parents=True)
+            icon.write_bytes(b"icon")
+            store = server.ngs_state.store  # type: ignore[attr-defined]
+            appr = store.create_approval("MONSTERBOUND", "approve_asset", "user", "Approve icon", "", asset_id="AST-HTTP-1")
+            store.decide_approval(appr["approval_id"], "APPROVED")
             s_req = urllib.request.Request(
                 f"{base}/api/assets/AST-HTTP-1/status",
-                data=json.dumps({"status": "APPROVED", "actor": "human"}).encode("utf-8"),
+                data=json.dumps(
+                    {"status": "APPROVED", "actor": "human", "qa_status": "PASS", "approval_id": appr["approval_id"]}
+                ).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(s_req, timeout=5).close()
+            opener.open(s_req, timeout=5).close()
             try:
-                urllib.request.urlopen(a_req, timeout=5)
+                opener.open(a_req, timeout=5)
                 self.fail("Expected HTTP 409 for overwriting APPROVED asset")
             except urllib.error.HTTPError as exc:
                 self.assertEqual(exc.code, 409)
@@ -233,7 +252,7 @@ class TestNGSPlatform(unittest.TestCase):
         self.assertTrue(providers["optional_remote_openai_compatible"]["optional"])
         self.assertEqual(providers["anthropic"]["adapter_status"], "config_only_not_implemented")
         self.assertEqual(providers["gemini"]["adapter_status"], "config_only_not_implemented")
-        self.assertEqual(providers["local_inference"]["adapter_status"], "planned_not_implemented")
+        self.assertEqual(providers["local_inference"]["adapter_status"], "implemented_adapter")
 
         for unimpl in ("anthropic", "gemini", "local_inference"):
             with self.assertRaises(ModelGatewayError):
@@ -269,6 +288,26 @@ class TestNGSPlatform(unittest.TestCase):
         for ex in resumed["executions"]:
             self.assertEqual(ex["execution_mode"], "deterministic_fallback")
             self.assertEqual(ex["fallback_used"], 1)
+
+    def test_different_requests_never_share_files(self) -> None:
+        requests = [
+            "Design creature capture stamina system for region one",
+            "Design creature capture stamina system for boss fights",
+            "戦闘",
+            "捕獲",
+            "Thiết kế hệ thống",
+            "Thiet ke he thong",
+        ]
+        slugs = [_slugify(r) for r in requests]
+        self.assertEqual(len(set(slugs)), len(requests))
+        self.assertTrue(slugs[4].startswith("thiet_ke_he_thong_"))
+        self.assertTrue(_slugify("Đấu trường").startswith("dau_truong_"))
+        self.assertEqual(_slugify(" Stamina System "), _slugify("stamina system"))
+
+        orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)
+        for text in requests[:2]:
+            self.assertEqual(orch.run_vertical_slice("MONSTERBOUND", text)["run"]["status"], "COMPLETED")
+        self.assertEqual(len(list((self.tmp_root / "game-workspace/MONSTERBOUND/src").iterdir())), 2)
 
     def test_dependency_validation_and_retry_exhaustion(self) -> None:
         orch = AgentOrchestrator(store=self.store, repo_root=self.tmp_root)

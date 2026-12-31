@@ -3,12 +3,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 VALID_TASK_STATES = {
     "CREATED",
@@ -60,8 +67,10 @@ class AssetGovernanceError(PermissionError):
 class MemoryStore:
     """Thread-safe SQLite store backing Project, Agent, Task, and Asset memory."""
 
-    def __init__(self, db_path: str | Path) -> None:
+    def __init__(self, db_path: str | Path, asset_root: Path | None = None) -> None:
         self.db_path = Path(db_path)
+        # Base for relative asset file paths; the orchestrator points this at its own workspace root.
+        self.asset_root = asset_root or Path(__file__).resolve().parents[2]
         if str(self.db_path) != ":memory:":
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -207,6 +216,7 @@ class MemoryStore:
                     run_id TEXT,
                     task_id TEXT,
                     asset_id TEXT,
+                    asset_sha256 TEXT NOT NULL DEFAULT '',
                     action_type TEXT NOT NULL,
                     requested_by_agent TEXT NOT NULL,
                     title TEXT NOT NULL,
@@ -286,6 +296,9 @@ class MemoryStore:
             ):
                 if col_name not in existing_cols:
                     self._conn.execute(f"ALTER TABLE executions ADD COLUMN {col_name} {col_ddl}")
+            approval_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(approvals)").fetchall()}
+            if "asset_sha256" not in approval_cols:
+                self._conn.execute("ALTER TABLE approvals ADD COLUMN asset_sha256 TEXT NOT NULL DEFAULT ''")
             self._conn.commit()
 
     def _row_to_dict(self, row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -393,18 +406,66 @@ class MemoryStore:
         return [self._row_to_dict(r) for r in rows if r is not None]
 
     # ── Workflow Runs & Checkpoints ─────────────────────────────────────
-    def create_run(self, project_id: str, request_text: str, run_id: str | None = None) -> dict[str, Any]:
+    @contextmanager
+    def exclusive_run(self, run_id: str) -> Iterator[bool]:
+        """Hold a run for execution; yields False if any thread or process already holds it.
+
+        An OS file lock rather than a database flag, so a crashed process never leaves a run stuck.
+        """
+        lock_dir = self.db_path.parent / "run_locks"
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        with (lock_dir / f"{run_id}.lock").open("a+b") as handle:
+            handle.seek(0)
+            try:
+                if os.name == "nt":
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                if os.name == "nt":
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_UN)
+
+    def create_run(
+        self,
+        project_id: str,
+        request_text: str,
+        run_id: str | None = None,
+        is_duplicate: Callable[[str], bool] | None = None,
+    ) -> dict[str, Any]:
+        """Create a RUNNING run. If `is_duplicate` matches another RUNNING run's request, return that run instead."""
         rid = run_id or new_id("run")
         now = utc_now()
         with self._lock:
-            self._conn.execute(
-                """
-                INSERT INTO workflow_runs (run_id, project_id, request_text, status, current_stage, checkpoint_json, started_at)
-                VALUES (?, ?, ?, 'RUNNING', 'DIRECTOR', '{}', ?)
-                """,
-                (rid, project_id, request_text, now),
-            )
-            self._conn.commit()
+            # Take the write lock before checking, so two processes cannot both see "no duplicate".
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                if is_duplicate is not None:
+                    active = self._conn.execute(
+                        "SELECT * FROM workflow_runs WHERE project_id = ? AND status = 'RUNNING'", (project_id,)
+                    ).fetchall()
+                    for row in active:
+                        if is_duplicate(row["request_text"]):
+                            self._conn.rollback()
+                            return self._row_to_dict(row)  # type: ignore[return-value]
+                self._conn.execute(
+                    """
+                    INSERT INTO workflow_runs (run_id, project_id, request_text, status, current_stage, checkpoint_json, started_at)
+                    VALUES (?, ?, ?, 'RUNNING', 'DIRECTOR', '{}', ?)
+                    """,
+                    (rid, project_id, request_text, now),
+                )
+                self._conn.commit()
+            except BaseException:
+                self._conn.rollback()
+                raise
         self.emit_event("run.created", "orchestrator", f"Workflow run started: {request_text[:80]}", project_id, rid)
         return self.get_run(rid)  # type: ignore[return-value]
 
@@ -424,7 +485,8 @@ class MemoryStore:
             new_status = status if status is not None else current["status"]
             new_stage = current_stage if current_stage is not None else current["current_stage"]
             new_ckpt = json.dumps(checkpoint) if checkpoint is not None else current["checkpoint_json"]
-            new_error = error if error is not None else current["error"]
+            # A run that ends up COMPLETED must not keep the error of an earlier failed attempt.
+            new_error = error if error is not None else (None if new_status == "COMPLETED" else current["error"])
             completed_at = utc_now() if completed else current["completed_at"]
             self._conn.execute(
                 """
@@ -534,7 +596,7 @@ class MemoryStore:
                     status if status is not None else current["status"],
                     retry_count if retry_count is not None else current["retry_count"],
                     output_artifact_id if output_artifact_id is not None else current["output_artifact_id"],
-                    error if error is not None else current["error"],
+                    error if error is not None else (None if status == "COMPLETED" else current["error"]),
                     json.dumps(input_artifacts) if input_artifacts is not None else current["input_artifacts_json"],
                     now,
                     task_id,
@@ -717,10 +779,46 @@ class MemoryStore:
             params.append(run_id)
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._lock:
-            rows = self._conn.execute(f"SELECT * FROM artifacts{where} ORDER BY created_at DESC", params).fetchall()
+            rows = self._conn.execute(f"SELECT * FROM artifacts{where} ORDER BY created_at DESC, rowid DESC", params).fetchall()
         return [self._row_to_dict(r) for r in rows if r is not None]
 
     # ── Assets & Strict Governance ──────────────────────────────────────
+    def _asset_file_sha256(self, file_path: str) -> str:
+        """Hash the asset's real file; empty when it does not exist."""
+        path = self.asset_root / file_path
+        return sha256_file(path) if path.is_file() else ""
+
+    def _require_approval(self, asset_id: str, action_type: str, approval_id: str | None) -> None:
+        """Accept only an unused human approval for this action on this asset's current version. Caller holds the lock."""
+
+        def refuse(reason: str) -> AssetGovernanceError:
+            return AssetGovernanceError(f"Refusing '{action_type}' on asset '{asset_id}': {reason}")
+
+        if not approval_id:
+            raise refuse("a human approval record is required.")
+        approval = self._conn.execute("SELECT * FROM approvals WHERE approval_id = ?", (approval_id,)).fetchone()
+        if approval is None or approval["status"] != "APPROVED":
+            raise refuse(f"approval '{approval_id}' is not APPROVED.")
+        if approval["asset_id"] != asset_id or approval["action_type"] != action_type:
+            raise refuse(
+                f"approval '{approval_id}' was granted for '{approval['action_type']}' on asset '{approval['asset_id']}'."
+            )
+        if self._conn.execute("SELECT 1 FROM asset_history WHERE approval_id = ?", (approval_id,)).fetchone():
+            raise refuse(f"approval '{approval_id}' has already been used.")
+        registered = self._conn.execute(
+            "SELECT MAX(created_at) AS at FROM asset_history WHERE asset_id = ? AND action IN ('REGISTER', 'VERSION_UPDATE')",
+            (asset_id,),
+        ).fetchone()
+        if registered["at"] and approval["created_at"] < registered["at"]:
+            raise refuse(f"approval '{approval_id}' was requested for an older version.")
+        if action_type == "approve_asset":
+            asset = self._conn.execute("SELECT file_path FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
+            current_sha = self._asset_file_sha256(asset["file_path"])
+            if not current_sha:
+                raise refuse(f"file '{asset['file_path']}' does not exist.")
+            if current_sha != approval["asset_sha256"]:
+                raise refuse("the file changed after approval was requested.")
+
     def register_asset(
         self,
         project_id: str,
@@ -740,6 +838,10 @@ class MemoryStore:
     ) -> dict[str, Any]:
         if status not in VALID_ASSET_STATES:
             raise ValueError(f"Invalid asset state: {status}")
+        if status == "APPROVED":
+            raise AssetGovernanceError(
+                f"Asset '{asset_id}' cannot be registered as APPROVED; it must pass QA and receive human approval first."
+            )
         now = utc_now()
         with self._lock:
             existing = self._conn.execute("SELECT * FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
@@ -834,28 +936,28 @@ class MemoryStore:
             if existing is None:
                 raise KeyError(f"Asset not found: {asset_id}")
             prev = existing["status"]
-            if prev == "APPROVED" and new_status != "APPROVED":
-                if not approval_id:
+            sha256 = existing["sha256"]
+            if new_status == "APPROVED":
+                effective_qa = qa_status if qa_status is not None else existing["qa_status"]
+                if effective_qa != "PASS":
                     raise AssetGovernanceError(
-                        f"Cannot change APPROVED asset '{asset_id}' to '{new_status}' without an approved human approval record."
+                        f"Asset '{asset_id}' cannot be APPROVED while qa_status is '{effective_qa}'; PASS is required."
                     )
-                approval = self._conn.execute(
-                    "SELECT status FROM approvals WHERE approval_id = ?", (approval_id,)
-                ).fetchone()
-                if approval is None or approval["status"] != "APPROVED":
-                    raise AssetGovernanceError(
-                        f"Approval '{approval_id}' is not APPROVED; refusing modification of asset '{asset_id}'."
-                    )
+                self._require_approval(asset_id, "approve_asset", approval_id)
+                sha256 = self._asset_file_sha256(existing["file_path"])  # record what was approved, not what was claimed
+            elif prev == "APPROVED":
+                # Leaving APPROVED is what unlocks overwriting, so it needs the overwrite approval.
+                self._require_approval(asset_id, "overwrite_approved_asset", approval_id)
             self._conn.execute(
-                "UPDATE assets SET status=?, qa_status=?, updated_at=? WHERE asset_id=?",
-                (new_status, qa_status if qa_status is not None else existing["qa_status"], now, asset_id),
+                "UPDATE assets SET status=?, qa_status=?, sha256=?, updated_at=? WHERE asset_id=?",
+                (new_status, qa_status if qa_status is not None else existing["qa_status"], sha256, now, asset_id),
             )
             self._conn.execute(
                 """
                 INSERT INTO asset_history (history_id, asset_id, version, action, actor, previous_status, new_status, sha256, approval_id, note, created_at)
                 VALUES (?, ?, ?, 'STATUS_CHANGE', ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (new_id("ah"), asset_id, existing["version"], actor, prev, new_status, existing["sha256"], approval_id, note, now),
+                (new_id("ah"), asset_id, existing["version"], actor, prev, new_status, sha256, approval_id, note, now),
             )
             self._conn.commit()
         return self.get_asset(asset_id)  # type: ignore[return-value]
@@ -866,17 +968,7 @@ class MemoryStore:
             if existing is None:
                 raise KeyError(f"Asset not found: {asset_id}")
             if existing["status"] == "APPROVED":
-                if not approval_id:
-                    raise AssetGovernanceError(
-                        f"Cannot delete APPROVED asset '{asset_id}' without explicit human approval."
-                    )
-                approval = self._conn.execute(
-                    "SELECT status FROM approvals WHERE approval_id = ?", (approval_id,)
-                ).fetchone()
-                if approval is None or approval["status"] != "APPROVED":
-                    raise AssetGovernanceError(
-                        f"Approval '{approval_id}' is not APPROVED; refusing deletion of asset '{asset_id}'."
-                    )
+                self._require_approval(asset_id, "delete_approved_asset", approval_id)
             self._conn.execute(
                 """
                 INSERT INTO asset_history (history_id, asset_id, version, action, actor, previous_status, new_status, sha256, approval_id, note, created_at)
@@ -919,14 +1011,16 @@ class MemoryStore:
         aid = new_id("appr")
         now = utc_now()
         with self._lock:
+            asset = self._conn.execute("SELECT file_path FROM assets WHERE asset_id = ?", (asset_id,)).fetchone()
+            asset_sha256 = self._asset_file_sha256(asset["file_path"]) if asset else ""
             self._conn.execute(
                 """
                 INSERT INTO approvals (
-                    approval_id, project_id, run_id, task_id, asset_id, action_type,
+                    approval_id, project_id, run_id, task_id, asset_id, asset_sha256, action_type,
                     requested_by_agent, title, description, diff_preview, status, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
                 """,
-                (aid, project_id, run_id, task_id, asset_id, action_type, requested_by_agent, title, description, diff_preview, now),
+                (aid, project_id, run_id, task_id, asset_id, asset_sha256, action_type, requested_by_agent, title, description, diff_preview, now),
             )
             self._conn.commit()
         self.emit_event("approval.requested", requested_by_agent, f"Approval requested: {title}", project_id, run_id, {"approval_id": aid})

@@ -1,0 +1,99 @@
+{
+  "pipeline_version": "ngs_creature_pipeline_v1.0",
+  "asset_id": "CREATURE-003_VENUSAUR",
+  "slug": "venusaur",
+  "source_image": "D:\\IdeaProjects\\AI_agent\\game-workspace\\MONSTERBOUND\\poc\\POC-002_VENUSAUR\\inputs\\venusaur_bench_512.png",
+  "source_sha256": "8bbe34141d5f64667b2b83926120821da2c684e9220cc7207de6c24a37c0112b",
+  "alpha_rgba_sha256": "04e08b80d7f03e1e749d5bec3e3b862ae46044f2ea8e60fb02b968a7858b6990",
+  "alpha_stats": {
+    "bg_median_rgb": [
+      245.0,
+      250.0,
+      253.0
+    ],
+    "alpha_coverage_pct": 46.12,
+    "opaque_px": 120657,
+    "semi_transparent_px": 234,
+    "transparent_px": 141253,
+    "enclosed_pockets_removed_px": 37,
+    "white_halo_risk_px": 140,
+    "ground_max_y": 463
+  },
+  "secondary_parts_px": {
+    "dorsal_flower": 59161
+  },
+  "animations_qa": {
+    "idle": {
+      "frame_count": 12,
+      "max_y_values": [
+        463
+      ],
+      "max_skin_drift_rgb": 1.0
+    },
+    "flower_pulse": {
+      "frame_count": 12,
+      "max_y_values": [
+        463
+      ],
+      "max_skin_drift_rgb": 0.0
+    },
+    "attack": {
+      "frame_count": 14,
+      "max_y_values": [
+        463
+      ],
+      "max_skin_drift_rgb": 0.0,
+      "projectile_sha256": "13ac778478e22e8f7f53279acbc6076ced50f002a8f178c7f1bf40c75183aff1"
+    },
+    "hit": {
+      "frame_count": 8,
+      "baked_flash_pct": 0,
+      "max_y_values": [
+        463
+      ],
+      "max_skin_drift_rgb": 1.0
+    },
+    "ko": {
+      "frame_count": 12,
+      "max_y_values": [
+        463
+      ],
+      "max_skin_drift_rgb": 1.0
+    }
+  },
+  "atlas_summary": {
+    "slug": "venusaur",
+    "raw_frames_total": 58,
+    "unique_packed_frames": 58,
+    "deduplicated_shared_frames": 0,
+    "atlas_dimensions": [
+      3992,
+      2880
+    ],
+    "mobile_4096_compliant": true,
+    "multiples_of_8_compliant": true,
+    "untrimmed_rgba8_mb": 58.0,
+    "trimmed_rgba8_mb": 43.86,
+    "estimated_4bpp_or_8bpp_vram_mb": {
+      "bc7_astc4x4_etc2_mb": 10.96,
+      "astc8x8_mb": 2.74
+    },
+    "atlas_png_disk_mb": 10.91,
+    "atlas_sha256": "f0aee67b09c941841cef432a772b8a8b09f67832aeeb037334b8693de4023332",
+    "pivot_and_bleed_audit": {
+      "frames_verified": 58,
+      "max_pivot_drift_x_px": 0.0,
+      "max_pivot_drift_y_px": 0.0,
+      "max_lossless_reconstruction_diff_rgba": 0,
+      "gutter_bleed_pixels_across_all_cells": 0,
+      "pass": true
+    }
+  },
+  "timings_seconds": {
+    "stage1_alpha_s": 0.194,
+    "stage2_rig_parts_s": 0.39,
+    "stage3_5anims_and_qa_s": 27.772,
+    "stage5_atlas_export_s": 13.399,
+    "total_pipeline_s": 41.773
+  }
+}

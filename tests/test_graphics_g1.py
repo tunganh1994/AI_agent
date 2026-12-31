@@ -47,6 +47,17 @@ def _make_png(width: int, height: int, rgba: bool = True) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
+def _png_from_raw(width: int, height: int, raw: bytes, parts: int = 1) -> bytes:
+    """8-bit RGB PNG from already filtered scanlines, with the pixel data split over several IDAT chunks."""
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data))
+
+    z = zlib.compress(raw)
+    size = max(1, -(-len(z) // parts))
+    idat = b"".join(chunk(b"IDAT", z[i : i + size]) for i in range(0, len(z), size))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + idat + chunk(b"IEND", b"")
+
+
 def _make_jpeg(width: int, height: int) -> bytes:
     """Build a minimal valid JPEG header with SOF0 dimensions."""
     sof0_payload = struct.pack(">BHHB", 8, height, width, 3) + b"\x01\x11\x00\x02\x11\x00\x03\x11\x00"
@@ -110,6 +121,49 @@ class TestGraphicsG1(unittest.TestCase):
         corrupt = self.tmp / "corrupt.png"
         corrupt.write_bytes(b"\x89PNG\r\n\x1a\nBAD")
         self.assertFalse(inspect_image(corrupt)["ok"])
+
+    def test_png_palette_is_real_colour_for_every_filter(self) -> None:
+        width, height, colour = 40, 40, (0xC8, 0x28, 0x50)
+        row = bytes(colour) * width
+
+        def encode(kind: int) -> bytes:
+            out, prev = b"", bytes(len(row))
+            for _ in range(height):
+                line = bytearray()
+                for i, value in enumerate(row):
+                    left, corner = (row[i - 3], prev[i - 3]) if i >= 3 else (0, 0)
+                    up = prev[i]
+                    p = left + up - corner
+                    paeth = min((left, up, corner), key=lambda n: abs(p - n))
+                    line.append((value - (0, left, up, (left + up) // 2, paeth)[kind]) & 0xFF)
+                out += bytes([kind]) + bytes(line)
+                prev = row
+            return out
+
+        for kind in range(5):
+            for parts in (1, 9):
+                with self.subTest(filter=kind, idat_chunks=parts):
+                    path = self.tmp / "p.png"
+                    path.write_bytes(_png_from_raw(width, height, encode(kind), parts))
+                    self.assertEqual(inspect_image(path)["palette"], ["#c02050"])
+
+    def test_png_with_damaged_pixels_is_rejected(self) -> None:
+        good = _make_png(16, 16)
+        path = self.tmp / "p.png"
+        flipped = bytearray(good)
+        flipped[good.index(b"IDAT") + 10] ^= 0xFF
+        rows = b"\x00" + bytes(48)
+        cases = {
+            "CORRUPTED_PNG_CRC": bytes(flipped),
+            "CORRUPTED_PNG_DATA": _png_from_raw(16, 16, rows * 9),
+            "PNG_TOO_LARGE": _png_from_raw(60000, 60000, b""),
+        }
+        for code, data in cases.items():
+            with self.subTest(code):
+                path.write_bytes(data)
+                self.assertEqual(inspect_image(path)["error_code"], code)
+        path.write_bytes(_png_from_raw(16, 16, rows * 17))
+        self.assertFalse(inspect_image(path)["ok"])
 
     def test_duplicate_detection_naming_and_directory_structure(self) -> None:
         a = self.tmp / "CHAR-001_ARIS_front_v01.png"
@@ -210,10 +264,53 @@ class TestGraphicsG1(unittest.TestCase):
         with self.assertRaises(ToolPermissionError):
             reg.invoke("design_agent", "image.generate", {"prompt": "x", "asset_id": "CRT-001"}, project_id="MONSTERBOUND")
 
+        # art_qa_agent can validate canonical asset directories; design_agent cannot
+        asset_root = self.tmp / "game-workspace" / "MONSTERBOUND" / "CHAR-001_ARIS"
+        for sub in ("approved", "concept", "review", "rejected"):
+            (asset_root / sub).mkdir(parents=True)
+        dir_res = reg.invoke(
+            "art_qa_agent",
+            "asset.validate_directory",
+            {"path": "game-workspace/MONSTERBOUND/CHAR-001_ARIS"},
+            project_id="MONSTERBOUND",
+        )
+        self.assertTrue(dir_res["ok"])
+        with self.assertRaises(ToolPermissionError):
+            reg.invoke(
+                "design_agent",
+                "asset.validate_directory",
+                {"path": "game-workspace/MONSTERBOUND/CHAR-001_ARIS"},
+                project_id="MONSTERBOUND",
+            )
+
         inv = self.store.list_tool_invocations(project_id="MONSTERBOUND")
         statuses = {i["status"] for i in inv}
         self.assertIn("OK", statuses)
         self.assertIn("DENIED", statuses)
+
+    def test_verify_all_references_reports_missing_and_mismatch(self) -> None:
+        ok_file = self.tmp / "ok.md"
+        ok_file.write_text("# OK\n", encoding="utf-8")
+        tampered = self.tmp / "tampered.md"
+        tampered.write_text("# Original\n", encoding="utf-8")
+        gone = self.tmp / "gone.md"
+        gone.write_text("# Gone\n", encoding="utf-8")
+
+        rm = ReferenceManager(self.tmp / "game-workspace" / "MONSTERBOUND" / "all_refs.json")
+        rm.register_reference("REF-OK-1", "ENV-MASTER-001", "style_guide", ok_file, mandatory=True)
+        rm.register_reference("REF-BAD-1", "CHAR-001_ARIS", "visual_reference", tampered, mandatory=False)
+        rm.register_reference("REF-MISS-1", "CREATURE-001_EMBERCUB", "visual_reference", gone, mandatory=False)
+
+        tampered.write_text("# Changed\n", encoding="utf-8")
+        gone.unlink()
+
+        summary = rm.verify_all_references()
+        self.assertFalse(summary["ok"])
+        self.assertEqual(summary["error_code"], "REFERENCE_INTEGRITY_FAILED")
+        self.assertEqual(summary["checked"], 3)
+        self.assertEqual(summary["verified"], 1)
+        self.assertEqual(summary["missing"], 1)
+        self.assertEqual(summary["hash_mismatch"], 1)
 
 
 if __name__ == "__main__":
