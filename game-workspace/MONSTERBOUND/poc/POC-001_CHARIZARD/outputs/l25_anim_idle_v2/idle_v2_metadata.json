@@ -1,0 +1,116 @@
+{
+  "animation": "idle_v2",
+  "method": "hybrid_2d_structured_rig_harmonic_eyelid_blink",
+  "source_v7_sha256": "97a9e61062594c7d66b8a62c037d52fef433a4119dae4628bd3fed49ae9e3eeb",
+  "source_v7_unchanged": true,
+  "frame_count": 12,
+  "fps": 12,
+  "duration_ms_per_frame": 83,
+  "loop": true,
+  "temporal_summary": {
+    "max_orange_drift_rgb": 0.0,
+    "max_teal_drift_rgb": 1.0,
+    "foot_max_y_range": [
+      470,
+      470
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "blink": 0.0,
+      "alpha_coverage_pct": 42.85,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 1,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.22,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 2,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.34,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 3,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.28,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 4,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.29,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 5,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.13,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 6,
+      "blink": 0.28,
+      "alpha_coverage_pct": 42.86,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 7,
+      "blink": 0.62,
+      "alpha_coverage_pct": 42.96,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 8,
+      "blink": 1.0,
+      "alpha_coverage_pct": 42.85,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 9,
+      "blink": 0.72,
+      "alpha_coverage_pct": 42.79,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 10,
+      "blink": 0.35,
+      "alpha_coverage_pct": 42.62,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 11,
+      "blink": 0.0,
+      "alpha_coverage_pct": 42.8,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    }
+  ]
+}
