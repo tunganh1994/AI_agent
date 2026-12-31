@@ -1,0 +1,163 @@
+[gd_resource type="SpriteFrames" load_steps=27 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/spritesheet_idle_v3_12f.png" id="1_idle"]
+[ext_resource type="Texture2D" path="res://assets/spritesheet_wing_flap_12f.png" id="2_flap"]
+
+[sub_resource type="AtlasTexture" id="Idle_f00"]
+atlas = ExtResource("1_idle")
+region = Rect2(0, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f01"]
+atlas = ExtResource("1_idle")
+region = Rect2(512, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f02"]
+atlas = ExtResource("1_idle")
+region = Rect2(1024, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f03"]
+atlas = ExtResource("1_idle")
+region = Rect2(1536, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f04"]
+atlas = ExtResource("1_idle")
+region = Rect2(2048, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f05"]
+atlas = ExtResource("1_idle")
+region = Rect2(2560, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f06"]
+atlas = ExtResource("1_idle")
+region = Rect2(3072, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f07"]
+atlas = ExtResource("1_idle")
+region = Rect2(3584, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f08"]
+atlas = ExtResource("1_idle")
+region = Rect2(4096, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f09"]
+atlas = ExtResource("1_idle")
+region = Rect2(4608, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f10"]
+atlas = ExtResource("1_idle")
+region = Rect2(5120, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Idle_f11"]
+atlas = ExtResource("1_idle")
+region = Rect2(5632, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="Flap_f00"]
+atlas = ExtResource("2_flap")
+region = Rect2(0, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f01"]
+atlas = ExtResource("2_flap")
+region = Rect2(512, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f02"]
+atlas = ExtResource("2_flap")
+region = Rect2(1024, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f03"]
+atlas = ExtResource("2_flap")
+region = Rect2(1536, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f04"]
+atlas = ExtResource("2_flap")
+region = Rect2(2048, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f05"]
+atlas = ExtResource("2_flap")
+region = Rect2(2560, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f06"]
+atlas = ExtResource("2_flap")
+region = Rect2(3072, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f07"]
+atlas = ExtResource("2_flap")
+region = Rect2(3584, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f08"]
+atlas = ExtResource("2_flap")
+region = Rect2(4096, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f09"]
+atlas = ExtResource("2_flap")
+region = Rect2(4608, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f10"]
+atlas = ExtResource("2_flap")
+region = Rect2(5120, 0, 512, 512)
+[sub_resource type="AtlasTexture" id="Flap_f11"]
+atlas = ExtResource("2_flap")
+region = Rect2(5632, 0, 512, 512)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Idle_f00")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f02")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f03")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f04")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f05")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f06")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f07")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f08")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f09")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f10")
+}, {
+"duration": 1.0,
+"texture": SubResource("Idle_f11")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Flap_f00")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f02")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f03")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f04")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f05")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f06")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f07")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f08")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f09")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f10")
+}, {
+"duration": 1.0,
+"texture": SubResource("Flap_f11")
+}],
+"loop": true,
+"name": &"wing_flap",
+"speed": 12.0
+}]

@@ -1,0 +1,32 @@
+{
+  "animations_loaded": [
+    "idle",
+    "wing_flap"
+  ],
+  "dual_idle_vs_wingflap_draws": 4,
+  "godot_version": "4.8-stable (official)",
+  "observed_wing_flap_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "single_wing_flap_draws_max": 3,
+  "single_wing_flap_fps_avg": 107.7,
+  "stress_25_wing_flap_draws_max": 3,
+  "stress_25_wing_flap_fps_avg": 101.8,
+  "texture_mem_mb": 29.28,
+  "video_adapter_name": "NVIDIA GeForce GTX 1650",
+  "video_mem_mb": 60.38,
+  "wing_flap_fps": 12.0,
+  "wing_flap_frame_count": 12,
+  "wing_flap_loop": true
+}
