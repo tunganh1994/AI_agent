@@ -1,0 +1,101 @@
+{
+  "animation": "idle",
+  "method": "hybrid_2d_part_rig_breathing_wing_flame_blink",
+  "source_v7": "CREATURE-006_CHARIZARD_L25_v7_rgba.png",
+  "source_v7_sha256": "97a9e61062594c7d66b8a62c037d52fef433a4119dae4628bd3fed49ae9e3eeb",
+  "source_v7_unchanged": true,
+  "frame_count": 8,
+  "fps": 8,
+  "duration_ms_per_frame": 125,
+  "loop": true,
+  "frame_size": [
+    512,
+    512
+  ],
+  "pivots": {
+    "flame_tail_tip": [
+      73,
+      308
+    ],
+    "wing_shoulder": [
+      276,
+      198
+    ],
+    "torso_center_x": 222,
+    "feet_pin_y": 442
+  },
+  "temporal_summary": {
+    "max_orange_drift_rgb": 0.0,
+    "max_teal_drift_rgb": 1.41,
+    "foot_max_y_range": [
+      470,
+      470
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.04,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 1,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.49,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 2,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.44,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.41
+    },
+    {
+      "frame": 3,
+      "blink": 0.0,
+      "alpha_coverage_pct": 43.29,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 4,
+      "blink": 0.0,
+      "alpha_coverage_pct": 42.93,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 5,
+      "blink": 0.55,
+      "alpha_coverage_pct": 42.94,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    },
+    {
+      "frame": 6,
+      "blink": 1.0,
+      "alpha_coverage_pct": 42.86,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 0.0
+    },
+    {
+      "frame": 7,
+      "blink": 0.5,
+      "alpha_coverage_pct": 42.74,
+      "foot_max_y": 470,
+      "orange_drift_rgb": 0.0,
+      "teal_drift_rgb": 1.0
+    }
+  ]
+}
