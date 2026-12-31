@@ -1,7 +1,7 @@
 [gd_resource type="SpriteFrames" load_steps=27 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/spritesheet_idle_v3_12f.png" id="1_idle"]
-[ext_resource type="Texture2D" path="res://assets/spritesheet_wing_flap_v3_12f.png" id="2_flap"]
+[ext_resource type="Texture2D" path="res://assets/spritesheet_wing_flap_v3_patched_12f.png" id="2_flap"]
 
 [sub_resource type="AtlasTexture" id="Idle_f00"]
 atlas = ExtResource("1_idle")
