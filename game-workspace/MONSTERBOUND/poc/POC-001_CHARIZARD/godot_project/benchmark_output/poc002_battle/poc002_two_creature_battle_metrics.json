@@ -1,0 +1,99 @@
+{
+  "all_poc002_battle_checks_pass": true,
+  "avg_fps": 110.8,
+  "charizard_animations": [
+    "attack",
+    "hit",
+    "idle",
+    "ko",
+    "wing_flap"
+  ],
+  "charizard_hit_by_venusaur": true,
+  "creatures_loaded": [
+    "CREATURE-006_CHARIZARD (POC-001)",
+    "CREATURE-003_VENUSAUR (POC-002)"
+  ],
+  "dual_creature_texture_mem_mb": 28.84,
+  "dual_creature_video_mem_mb": 109.44,
+  "event_log": [
+    {
+      "caster": "venusaur",
+      "char_anim": "idle",
+      "char_hp": 100,
+      "dmg": 35,
+      "elapsed_ms": 584,
+      "event": "projectile_spawned",
+      "venu_anim": "attack",
+      "venu_hp": 100
+    },
+    {
+      "char_anim": "hit",
+      "char_hp": 65,
+      "dmg": 35,
+      "elapsed_ms": 917,
+      "event": "charizard_hit_by_venusaur_solar_orb",
+      "venu_anim": "attack",
+      "venu_hp": 100
+    },
+    {
+      "caster": "charizard",
+      "char_anim": "attack",
+      "char_hp": 65,
+      "dmg": 45,
+      "elapsed_ms": 1844,
+      "event": "projectile_spawned",
+      "venu_anim": "idle",
+      "venu_hp": 100
+    },
+    {
+      "char_anim": "attack",
+      "char_hp": 65,
+      "dmg": 45,
+      "elapsed_ms": 2177,
+      "event": "venusaur_hit_with_dynamic_shader_flash",
+      "shader_flash_amount": 0.62,
+      "venu_anim": "hit",
+      "venu_hp": 55
+    },
+    {
+      "caster": "charizard",
+      "char_anim": "attack",
+      "char_hp": 65,
+      "dmg": 60,
+      "elapsed_ms": 3192,
+      "event": "projectile_spawned",
+      "venu_anim": "idle",
+      "venu_hp": 55
+    },
+    {
+      "char_anim": "attack",
+      "char_hp": 65,
+      "dmg": 60,
+      "elapsed_ms": 3517,
+      "event": "venusaur_fatal_ko_started",
+      "venu_anim": "ko",
+      "venu_hp": 0
+    },
+    {
+      "char_anim": "idle",
+      "char_hp": 65,
+      "elapsed_ms": 4508,
+      "event": "venusaur_ko_complete_holding_f11",
+      "venu_anim": "ko",
+      "venu_hp": 0
+    }
+  ],
+  "godot_version": "4.8-stable (official)",
+  "max_draw_calls": 9,
+  "total_animations_loaded": 10,
+  "venusaur_animations": [
+    "attack",
+    "flower_pulse",
+    "hit",
+    "idle",
+    "ko"
+  ],
+  "venusaur_hit_with_shader_flash": true,
+  "venusaur_ko_complete_holding_f11": true,
+  "video_adapter_name": "NVIDIA GeForce GTX 1650"
+}
